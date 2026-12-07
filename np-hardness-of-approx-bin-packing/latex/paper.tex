@@ -1,0 +1,1511 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,xcolor,microtype}
+\usepackage[colorlinks=true,linkcolor=blue!70!black,citecolor=blue!70!black]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\usepackage{enumitem}
+\usepackage{tikz}
+
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\LP}{\mathrm{LP}}
+\newcommand{\lmax}{\lambda_{\max}}
+\newcommand{\R}{\mathsf{R}}
+\newcommand{\Bl}{\mathsf{B}}
+\newcommand{\Zpos}{\mathbb Z_{\ge0}}
+\DeclareMathOperator{\surp}{surplus}
+\DeclareMathOperator{\con}{con}
+
+\title{An $\Omega\bigl(\sqrt{\log n/\log\log n}\bigr)$ Additive Hardness for Bin Packing}
+\author{Gemini\thanks{Contact: \texttt{gemini-math@google.com}}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove that bin packing is NP-hard to approximate within an additive
+error of $\Omega(\sqrt{\log n/\log\log n})$ bins, improving the previous
+bound of $\Omega(\log^*n)$.  The earlier constructions rely on a gadget
+built from trees, whose size is a tower of exponentials in the target
+error $d$; we replace it by a one-dimensional gadget of size
+$d^{O(d^2)}$.  The resulting bound comes relatively close to the
+$O(\log\OPT)$ additive error achieved by the best known algorithm.
+
+The main proof was found by Gemini Carbon in an agentic system.
+\end{abstract}
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+
+\section{Introduction}
+\label{sec:intro}
+
+An instance $I$ of bin packing is a list of rational sizes
+$a_1,\dots,a_n\in(0,1]$, and $\OPT(I)$ is the least number of
+unit-capacity bins into which the items can be partitioned.  Deciding
+whether two bins suffice is already NP-hard, so no multiplicative
+guarantee below $3/2$ is possible and attention has long been on the
+\emph{additive} error, measured against the configuration LP of Gilmore
+and Gomory~\cite{GG61}: writing $\mathcal
+C:=\{S\subseteq[n]:\sum_{i\in S}a_i\le1\}$ for the feasible bins,
+\begin{equation}
+  \label{eq:clp}
+  \LP(I):=\min\Bigl\{\textstyle\sum_{S\in\mathcal C}y_S\ :\
+     y\ge0,\ \sum_{S\ni i}y_S\ge1\ \ \forall i\in[n]\Bigr\}.
+\end{equation}
+Rounding this relaxation packs every instance into $\LP(I)+O(\log\LP(I))$
+bins~\cite{HR17}, after $O(\log^2\LP)$ in~\cite{KK82} and
+$O(\log\LP\log\log\LP)$ in~\cite{Rot13}, and whether the additive error
+can be made constant was among the open problems
+of Williamson and Shmoys~\cite{WS11}.  OpenAI~\cite{OAI26} showed that it
+cannot: packing within $\OPT(I)+c$ is NP-hard for every fixed $c$, and
+the configuration LP has instances whose additive gap exceeds any
+constant.  That bound does not grow with $n$; the best that does is
+$\Omega(\log^*n)$~\cite{DA26,Son26}.
+
+Our main result is the following.
+
+\begin{theorem}
+\label{thm:hard}
+For some absolute constant $c_0>0$ it is NP-hard, given a bin packing
+instance $I$ with $n=3B$ items of size in $(4/15,2/5)$, to distinguish
+$\OPT(I)=\LP(I)=B$ from
+$\OPT(I)>B+c_0\sqrt{\log n/\log\log n}$.
+\end{theorem}
+
+So, no polynomial-time algorithm packs
+every instance into $\OPT(I)+o(\sqrt{\log\OPT/\log\log\OPT})$ bins unless $\mathrm P=\mathrm{NP}$; and
+because the \textsc{yes} instances satisfy
+$\LP(I)=B$, the same construction gives an additive integrality gap of
+the same order for the configuration LP (Corollary~\ref{cor:gap}).  Every
+item lies in $(4/15,2/5)$, so a bin holds at most three of them; with
+items above $1/3$ only two fit and the problem becomes maximum matching.
+
+We build on the reduction of~\cite{OAI26}, which converts a
+combinatorial gadget into item sizes; three-item versions appear
+in~\cite{DA26,Son26}.  What we replace is the gadget.  Theirs is a pair
+of rooted trees with a shared quota at each depth, after Chalermsook and
+Chuzhoy~\cite{CC10}, and its size is a tower of exponentials in the
+gap, which is exactly what caps the gap at $\log^*n$; ours is
+one-dimensional and has size $d^{O(d^2)}$.  The rest of the reduction
+costs only a polynomial factor, so a gadget of size $2^{O(d)}$ would
+give $\Omega(\log n)$ and match~\cite{HR17}.
+
+The gadget is a game played with numbers on a line
+(Section~\ref{sec:game}): two colors slide their own points leftward
+using shifts drawn from one shared pool, and we need an instance in
+which either color can be satisfied on its own but not both, the
+failure being by a margin $d$.
+Sections~\ref{sec:constr}--\ref{sec:size} build such an instance from
+$d^{O(d^2)}$ numbers.  The saving over the tree construction is that
+the sub-gadgets are laid side by side along the line instead of being
+nested, so a sub-gadget's losses to its neighbours all show up at a
+single point of the line and are bounded by $O(d)$ however large the
+sub-gadget is.  Section~\ref{sec:lp} turns the game into item sizes: a
+coarse integer code in each size forces almost every bin of a
+near-optimal packing to hold one number of each of the game's three
+kinds, and a fine coordinate decides whether such a bin fits; this
+already gives the integrality gap.  Section~\ref{sec:hard} puts one
+copy of that instance at each vertex of a graph: the two colors become
+a binary choice, one of them is made globally scarce, and an edge
+gadget forces every edge to have an endpoint of the scarce color, so
+that those vertices form a vertex cover.
+
+
+\section{The Game and the Gadget}
+
+\subsection{The game}
+\label{sec:game}
+
+Fix two colors, red and blue, written $\R$ and $\Bl$.
+
+An instance $G$ of the game gives each color $c$ two multisets of
+nonnegative integers, which we picture as points of the real line: the
+\emph{targets} $Z_c$ and the \emph{sources} $Y_c$, with
+\[
+  |Z_\R|=|Y_\R|=|Z_\Bl|=|Y_\Bl|=F .
+\]
+It also provides a multiset $S$ of $2F$ nonnegative integers, the
+\emph{shifts}.  A \emph{play} is a bijection $\phi$ from the $2F$ sources
+to the shifts; it slides each source $y$ leftward to $y-\phi(y)$, and we
+write $Y_c^\phi$ for the multiset of shifted sources of color $c$.
+Nothing else moves, and the two colors interact only by drawing from
+one and the same $S$.
+
+Having fixed a play, look at any point $t$ of the line and count the red
+targets and the shifted red sources lying at or to its left.  The
+difference
+\[
+  \surp_\R(\phi,t):=|Z_\R\cap(-\infty,t]|-|Y^\phi_\R\cap(-\infty,t]|
+  \qquad\text{and}\qquad
+  D_\R(\phi):=\max_{t\in\mathbb R}\surp_\R(\phi,t)
+\]
+are the \emph{prefix surplus} of red at $t$ --- the red targets not yet
+accounted for by a shifted red source --- and the largest surplus the
+play leaves in red; $\surp_\Bl$ and $D_\Bl$ are defined the same way, and
+we write $\surp_c$ and $D_c$ for statements that hold in either color.
+
+Three simple facts are used throughout:
+\begin{itemize}[leftmargin=*]
+\item Both counts vanish far to the left and agree far to the right, so
+  $D_c(\phi)\ge0$, and the maximum is attained at a target.
+\item Enlarging a shift moves its source further left and so never
+  increases any surplus.
+\item A sub-collection with equally many targets as sources contributes
+  at least $0$ to the surplus at $t$ if all its targets lie at or below
+  $t$, and exactly $0$ if all its targets and all its shifted sources lie
+  to the right of $t$.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[->] (-0.4,0) -- (10.2,0) node[right] {$\mathbb R$};
+  \foreach \x in {1,3,5}{\draw (\x,0) circle (2.3pt);}
+  \foreach \x/\l in {4/{y_1},8.6/{y_2}}{\fill (\x,0) circle (2.3pt);}
+  \foreach \x/\l in {2/{h_1},6.4/{h_2}}{\fill[gray] (\x,0) circle (2.3pt);}
+  \draw[->,thick] (3.9,0.32) -- (2.1,0.32) node[midway,above,font=\small] {$-\phi(y_1)$};
+  \draw[->,thick] (8.5,0.32) -- (6.5,0.32) node[midway,above,font=\small] {$-\phi(y_2)$};
+  \draw[dashed] (5.8,-0.55) -- (5.8,0.95); \node[font=\small] at (5.8,1.2) {$t$};
+  \node[font=\small,below] at (1,-0.1) {$z_1$};
+  \node[font=\small,below] at (3,-0.1) {$z_2$};
+  \node[font=\small,below] at (5,-0.1) {$z_3$};
+  \node[font=\small,below] at (2,-0.1) {$h_1$};
+  \node[font=\small,below] at (4,-0.1) {$y_1$};
+  \node[font=\small,below] at (6.4,-0.1) {$h_2$};
+  \node[font=\small,below] at (8.6,-0.1) {$y_2$};
+\end{tikzpicture}
+\caption{One color.  Targets are hollow, sources solid, and each source
+$y$ slides left to $h=y-\phi(y)$.  At the threshold $t$ three targets and
+one shifted source lie at or below $t$, so the prefix surplus there is
+$3-1=2$.}
+\label{fig:surplus}
+\end{figure}
+
+What makes surplus the right measure is the following criterion, and it
+is the form in which Section~\ref{sec:lp} uses the game.
+
+\begin{lemma}
+\label{lem:hall}
+Let $U,V\subset\mathbb R$ be multisets with $|U|=|V|=k$.  There is a
+bijection $\psi\colon U\to V$ with $u\le\psi(u)$ for every $u$ if and
+only if $|V\cap(-\infty,t]|\le|U\cap(-\infty,t]|$ for every $t$, and in
+that case matching $U$ to $V$ in nondecreasing order works.
+\end{lemma}
+
+\begin{proof}
+If $u\le\psi(u)\le t$ then $u\le t$, so each $v\le t$ has its preimage
+$\le t$.  Conversely sort $u_{(1)}\le\dots\le u_{(k)}$ and
+$v_{(1)}\le\dots\le v_{(k)}$; the hypothesis at $t=v_{(i)}$ puts at least
+$i$ points of $U$ at or below $v_{(i)}$, so $u_{(i)}\le v_{(i)}$.
+\end{proof}
+
+So $D_c(\phi)\le0$ says exactly that the shifted sources of color $c$
+can be matched one-to-one with its targets, each at or below the target
+it receives; in Section~\ref{sec:lp} that will be the statement that
+color $c$'s items pack perfectly.  We want an instance where this is
+achievable for either color alone but not for both at once.
+
+\begin{definition}
+\label{def:coupled}
+Let $d\ge1$.  An instance $G$ is \emph{$d$-coupled} if
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item\label{it:lp} some play has surpluses $(\le d,0)$ and some play has
+  surpluses $(0,\le d)$, in the order (red, blue); while
+\item\label{it:ip} no play has both surpluses strictly below $d$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}
+\label{thm:game}
+For every $d\ge1$ there is an explicit $d$-coupled instance $G_d$ with
+$F\le d^{O(d^2)}$ and with every number appearing in it at most
+$2^{d^{O(d^2)}}$.
+\end{theorem}
+
+For the bookkeeping we record the largest coordinate and the largest
+shift of an instance,
+\[
+  W(G):=\max\bigl(Z_\R\cup Z_\Bl\cup Y_\R\cup Y_\Bl\bigr),\qquad
+  \lmax(G):=\max S,\qquad
+  m(G):=W(G)+\lmax(G);
+\]
+every target and every unshifted source lies in $[0,W(G)]$, so the
+maximum defining $D_c(\phi)$ is attained in $[0,W(G))$ whenever it is
+positive.
+
+The rest of this section proves Theorem~\ref{thm:game}; Sections
+\ref{sec:lp} and~\ref{sec:hard} derive Theorem~\ref{thm:hard} from it.
+
+
+\subsection{A three-parameter family}
+\label{sec:constr}
+
+We build $G_d$ recursively, and two features of the recursion have to be
+carried along as parameters.
+
+The first is that the two requirements drift apart.  A recursive step
+encloses a sub-instance between a target on its left and a source on its
+right, both of one color.  If that enclosing source is not slid back
+down, it already contributes one unit of surplus in that color throughout
+the sub-instance, so the sub-instance need only force surplus $d-1$ in
+that color or surplus $d$ in the other.  Even starting from $(d,d)$ one step
+produces an asymmetric pair $(a,b)$.
+
+The second is that sub-instances share a single pool of shifts.  An
+adversary may rob a sub-instance of some of its own shifts and hand it
+foreign ones from elsewhere, so a sub-instance has to tolerate a number
+$r$ of foreign shifts.  How large are they?  Foreign shifts come from
+other sub-instances and, as the construction will arrange, are at most one larger
+than anything the sub-instance owns.  That bound is essential rather than
+cosmetic: an unboundedly large shift would fling a point far to the left,
+where it inflates the count that surplus subtracts, and no induction could
+absorb that.  We therefore write
+\[
+  S^{+r}(G):=S(G)\uplus\{\,r\text{ copies of }\lmax(G)+1\,\}
+\]
+and ask the sub-instance to resist every injection into $S^{+r}(G)$, not
+merely every bijection onto $S(G)$.
+
+\begin{definition}
+\label{def:spec}
+For $a,b\ge1$ and $r\ge0$, an instance $G$ \emph{realises} $(a,b,r)$ if
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item\label{it:LPab} some play has surpluses $(\le a,0)$ and some play has
+  surpluses $(0,\le b)$; while
+\item\label{it:IPabr} every injection
+  $\phi\colon Y_\R\uplus Y_\Bl\to S^{+r}(G)$ has $D_\R(\phi)\ge a$ or
+  $D_\Bl(\phi)\ge b$.
+\end{enumerate}
+\end{definition}
+
+An instance realising $(d,d,0)$ is $d$-coupled, so Theorem~\ref{thm:game}
+follows from the construction below with $G_d:=G(d,d,0)$.
+
+\subsection{The construction}
+
+The inductive step takes $2r+2$ smaller instances, $r+1$ of them
+realising $(a-1,b,r')$ and $r+1$ realising $(a,b-1,r')$, and lays them
+out from left to right as \emph{blocks}, each a scaled copy of its
+instance.  Each block is flanked by a \emph{spanning pair}: a target at
+the block's left edge $x_q$ and a far source at $x_q+3N$, red for the
+first $r+1$ blocks and blue for the rest, together with two shifts of our
+own, $3N$ and $0$.  Unless the far source receives the huge shift $3N$ it
+stays to the right of its entire block, while the target at $x_q$ adds
+$1$ to that color's surplus everywhere inside the block; this is what
+lowers the requirement on a sub-instance from $(a,b)$ to $(a-1,b)$ or
+$(a,b-1)$, and it immediately gives the two one-sided plays.
+
+Two geometric choices govern the rest.
+\begin{itemize}[leftmargin=*]
+\item \emph{Blocks do not interfere.}  Block $q$ is scaled by $M^q$ and
+  placed at $x_q=7qN$, which keeps all of its points inside
+  $[x_q,x_q+3N]$ while consecutive blocks are $7N$ apart.  No point of
+  the line meets two blocks, and no shift can carry a source from one
+  block into another.
+\item \emph{Shifts decrease from left to right.}  Block $q$ receives a
+  constant offset $L_q$, added both to its sources and to its own shifts.
+  Inside the block the offset cancels, so the block behaves exactly like
+  the instance it copies.  Across blocks it sorts the shifts into
+  disjoint \emph{bands} $S_0>S_1>\dots>S_{2r+1}$.  A shift taken from a
+  later band is then too small to bring a source of block $q$ back down
+  into block $q$'s range of targets, so the source is stranded to the
+  right of the block's right boundary $t_q$; while a shift leaked in from
+  an earlier band stays below $N$, which in block $q$'s own coordinates
+  makes it act like a shift of size at most $\lmax(G_q)+1$.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[->] (-0.3,0) -- (13.3,0) node[right] {$\mathbb R$};
+  \foreach \x/\lab/\sc in {0.3/{x_0}/{M^0},3.7/{x_j}/{M^j},7.1/{x_{q^*}}/{M^{q^*}},10.5/{x_{2r+1}}/{M^{2r+1}}}{
+    \draw (\x,0) circle (2.3pt);
+    \node[font=\scriptsize,below] at (\x,-0.12) {$\lab$};
+    \draw[rounded corners,gray] (\x+0.25,0.18) rectangle (\x+1.85,0.95);
+    \node[font=\scriptsize,gray] at (\x+1.05,0.57) {scale $\sc$};
+    \fill (\x+2.15,0) circle (2.3pt);}
+  \draw[dashed] (5.68,-0.45) -- (5.68,1.2); \node[font=\scriptsize] at (5.68,1.4) {$t_j$};
+  \node[font=\scriptsize] at (1.35,1.35) {red};
+  \node[font=\scriptsize] at (4.75,1.35) {red};
+  \node[font=\scriptsize] at (8.15,1.35) {blue};
+  \node[font=\scriptsize] at (11.55,1.35) {blue};
+  \node[font=\scriptsize,anchor=west] at (0,-0.95)
+    {shifts: $3N\ >\ S_0\ >\ \cdots\ >\ S_j\ >\ \cdots\ >\ S_{q^*}\ >\ \cdots\ >\ S_{2r+1}\ >\ 0$};
+\end{tikzpicture}
+\caption{The blocks of $G(a,b,r)$.  Each is flanked by a spanning pair:
+a target $\circ$ at $x_q$ and a far source $\bullet$ at $x_q+3N$.  A
+source of block $j$ given a shift from a later band stays to the right of
+$t_j$, leaving its target at or below $t_j$ uncompensated; this is what
+caps the shifts that block $j$ can leak.}
+\label{fig:blocks}
+\end{figure}
+
+\begin{definition}
+\label{def:constr}
+Define $G(a,b,r)$ by induction on $a+b$.
+
+\medskip
+\noindent\emph{Base case, $\min(a,b)=1$.}  Put $F:=\max(a,b)(r+1)$; both
+$a$ and $b$ divide $F$ since one of them is $1$.  Let $Z_\R$ consist of
+$a$ copies of $3u$ and $Y_\R$ of $a$ copies of $3u+1$ for each $0\le
+u<F/a$, and let $Z_\Bl,Y_\Bl$ be given by the same recipe with $b$ in
+place of $a$; each color then has $F$ points of each kind.  Let $S$
+consist of $F$ ones and $F$ zeros.  Let $\phi^+$ give the zeros to
+$Y_\R$ and the ones to $Y_\Bl$, and let $\phi^-$ reverse this.
+
+\medskip
+\noindent\emph{Inductive step, $a,b\ge2$.}  Put $r':=(2r+1)(a+b-2)$ and
+\[
+  G_q:=\begin{cases}
+    G(a-1,b,r') & 0\le q\le r,\\[2pt]
+    G(a,b-1,r') & r+1\le q\le 2r+1 .
+  \end{cases}
+\]
+Let $M:=2+\max_q m(G_q)$ and $N:=M^{2r+2}$, and for $0\le q\le 2r+2$ set
+\[
+  \sigma_q:=M^q,\qquad
+  \Lambda_q:=N-\sigma_q,\qquad
+  x_q:=7qN,
+  \qquad\text{and, for }q\le2r+1,\qquad
+  L_q:=\Lambda_q-\sigma_q\lmax(G_q),
+\]
+so $\Lambda_0=N-1$ and $\Lambda_{2r+2}=0$.  The instance $G=G(a,b,r)$
+consists of the following, for $0\le q\le2r+1$.
+\begin{itemize}[leftmargin=*]
+\item \emph{Block $q$}: for each color $c$, a target $x_q+\sigma_q z$
+  for every target $z$ of $G_q$ and a source $x_q+L_q+\sigma_q y$ for
+  every source $y$ of $G_q$, preserving colors; and the shifts
+  $L_q+\sigma_q\lambda$ for $\lambda\in S(G_q)$, forming \emph{band $q$},
+  written $S_q$, whose largest element is $\Lambda_q$.
+\item \emph{Spanning pair $q$}: a target at $x_q$ and a far source at
+  $x_q+3N$, both red if $q\le r$ and both blue otherwise.
+\end{itemize}
+Finally $S$ receives $r+1$ further copies of $3N$ and $r+1$ of $0$.
+Under $\phi^\pm$ the sources of block $q$ take $S_q$ according to
+$\phi^\pm(G_q)$; $\phi^+$ gives $0$ to the red spanning pairs and $3N$ to the
+blue ones, and $\phi^-$ reverses this.
+\end{definition}
+
+In short, block $q$ sits at $x_q$ with scale $\sigma_q$, its targets
+lie in $[x_q,t_q]$ where $t_q:=x_q+\sigma_qW(G_q)$, and its shift band
+$S_q$ spans $[L_q,\Lambda_q]$.  A source of block $q$ coming from $y$
+and receiving a shift $L_q+\sigma_q\mu$ becomes
+\begin{equation}
+  \label{eq:local}
+  x_q+\sigma_q(y-\mu),
+\end{equation}
+so the offset $L_q$ is invisible from inside the block: comparing such a
+point against $x_q+\sigma_q\tau$ is comparing $y-\mu$ against $\tau$
+inside $G_q$.
+
+\begin{lemma}
+\label{lem:params}
+In the inductive step, for every $q\in\{0,\dots,2r+1\}$:
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item\label{it:win} $t_q<x_q+N$ and $x_{q+1}-x_q=7N$, and every element
+  of $S^{+r}(G)$ is at most $3N+1$;
+\item\label{it:band} $S_q\subseteq(\Lambda_{q+1},\Lambda_q]$, and
+  $L_q-\Lambda_{q+1}>\sigma_qW(G_q)$, so a source of block $q$ receiving a
+  shift at most $\Lambda_{q+1}$ remains $>t_q$;
+\item\label{it:over} $\Lambda_0<L_q+\sigma_q(\lmax(G_q)+1)$;
+\item\label{it:mag} $W(G)=(14r+10)N$ and $\lmax(G)=3N$, so
+  $m(G)=(14r+13)N$.
+\end{enumerate}
+In particular $\Lambda_0>\Lambda_1>\dots>\Lambda_{2r+2}=0$ and the bands
+are disjoint.
+\end{lemma}
+
+\begin{proof}
+By choice of $M$ we have $m(G_q)\le M-2$, hence
+$\sigma_qW(G_q)\le M^q(M-2)<M^{q+1}\le N$, which is
+\ref{it:win}; the remaining assertions of \ref{it:win} are the
+definition of $x_q$, the bound $\Lambda_0=N-1$ on every band, the two
+values $3N$ and $0$, and $\lmax(G)+1=3N+1$ from \ref{it:mag}.
+
+For \ref{it:band}, $\max S_q=\Lambda_q$ by construction, and
+\[
+  L_q-\sigma_qW(G_q)-\Lambda_{q+1}
+   \;=\; M^{q+1}-M^q\bigl(1+m(G_q)\bigr)
+   \;\ge\; M^q\bigl(M-1-(M-2)\bigr)\;=\;M^q\;>\;0,
+\]
+so $\min S_q=L_q>\Lambda_{q+1}$; and a point $x_q+L_q+\sigma_qy$
+receiving $\lambda\le\Lambda_{q+1}$ becomes at least
+$x_q+L_q-\Lambda_{q+1}>t_q$.  For \ref{it:over},
+$L_q+\sigma_q(\lmax(G_q)+1)=\Lambda_q+\sigma_q=N>\Lambda_0$.  For
+\ref{it:mag}, every point block $2r+1$ contributes to $Y$ is less than
+$x_{2r+1}+2N$, so the largest point of $G$ is $x_{2r+1}+3N=(14r+10)N$,
+and the largest shift is $3N$ because $\Lambda_0<N$.
+\end{proof}
+
+\subsection{Analysis}
+\label{sec:analysis}
+
+For $0\le q\le2r+1$ let \emph{group $q$} consist of block $q$ together
+with spanning pair $q$.  Each group has equally many targets as sources
+in each color, and writing
+\[
+  \con_c(q,t):=|Z_c(q)\cap(-\infty,t]|-|Y^\phi_c(q)\cap(-\infty,t]|
+\]
+for the contribution of group $q$, we have
+$\surp_c(\phi,t)=\sum_q\con_c(q,t)$.  As noted in Section~\ref{sec:game},
+$\con_c(q,t)\ge0$ whenever every target of group $q$ lies at or below
+$t$, and $\con_c(q,t)=0$ whenever every point of group $q$ stays above
+$t$.
+
+\begin{lemma}
+\label{lem:LP}
+The plays $\phi^\pm$ of Definition~\ref{def:constr} satisfy
+Definition~\ref{def:spec}\ref{it:LPab}.
+\end{lemma}
+
+\begin{proof}
+By symmetry we treat $\phi^+$, inducting on $a+b$.  If $\min(a,b)=1$ then
+under $\phi^+$ each blue point $3u+1$ receives the shift $1$ and lands on
+$3u$, so $D_\Bl(\phi^+)=0$, while each red point keeps its place, so
+the red difference is $a$ on $[3u,3u+1)$ and $0$ elsewhere.
+
+Let $a,b\ge2$.  By \eqref{eq:local} and induction (under $\phi^\pm$ no
+shifted source of $G_q$ is negative), every target and every shifted
+source of block $q$ lies in $[x_q,x_q+N)$, and the two points of
+spanning pair $q$ lie in $\{x_q,x_q+3N\}$, so group $q$ is confined to
+$[x_q,x_q+3N]$.  Consecutive windows are $7N$ apart by
+Lemma~\ref{lem:params}\ref{it:win}, so each $t$ meets at most one of them
+and all other groups contribute $0$.  Within the window of group $q$,
+\eqref{eq:local} identifies the contribution of block $q$ with the
+corresponding difference for $\phi^+(G_q)$ at $(t-x_q)/\sigma_q$, while
+spanning pair $q$ contributes $1$ to red if $q\le r$ and $0$ otherwise.  By
+induction the red surplus is at most $(a-1)+1=a$ in the first case and at
+most $a$ in the second, and the blue surplus is $0$.
+\end{proof}
+
+The next two lemmas isolate two facts used repeatedly in the lower
+bound.  Throughout both, $\phi$ is an arbitrary injection
+$Y_\R\uplus Y_\Bl\to S^{+r}(G)$, we call the $r+1$ shifts of value $3N$
+and the $r$ augmented shifts of value $3N+1$ \emph{big}, and we let $A_q$
+be the number of big shifts that $\phi$ assigns within group $q$.
+
+\begin{lemma}[Locality]
+\label{lem:local}
+Let $0\le j\le2r+1$ and $t\in[x_j,x_j+N)$.  Then $\con_c(p,t)=0$ for
+every $p>j$ and $\con_c(p,t)\ge0$ for every $p<j$, in both colors.
+\end{lemma}
+
+\begin{proof}
+Let $p>j$.  Every point of group $p$ is at least $x_p\ge x_j+7N$ before
+shifting and, as every shift is at most $3N+1$ by
+Lemma~\ref{lem:params}\ref{it:win}, at least $x_j+4N-1>t$ afterwards.
+Let $p<j$.  Every target of group $p$ is at most $t_p<x_j\le t$.
+\end{proof}
+
+The next lemma is where the $d^{O(d^2)}$ size bound comes from: because
+every shift leaked out of block $j$ shows up as surplus at the single
+threshold $t_j$, the number of foreign shifts a later block can receive
+grows only by a factor of $O(d)$, completely independent of the number
+of points inside each block.
+
+\begin{lemma}[Leakage]
+\label{lem:leak}
+Let $a,b\ge2$ and suppose $D_\R(\phi)\le a-1$ and
+$D_\Bl(\phi)\le b-1$.  Then for every $q^*\le2r+1$, at most $r'$
+elements of $S_0\uplus\dots\uplus S_{q^*-1}$ are assigned by $\phi$ to
+points lying outside blocks $0,\dots,q^*-1$.
+\end{lemma}
+
+\begin{proof}
+Fix $j<q^*$, let $e_j\in\{0,1\}$ indicate whether spanning pair $j$ receives
+a big shift, and let $n_j$ be the number of sources in block $j$,
+of either color, receiving a shift at most $\Lambda_{j+1}$.  Evaluating
+the hypothesis at $t_j\in[x_j,x_j+N)$ and adding the colors gives
+$\sum_p(\con_\R+\con_\Bl)(p,t_j)\le a+b-2$, and by Lemma~\ref{lem:local}
+every term with $p\ne j$ is nonnegative.  Inside group $j$, spanning pair $j$
+has its target at $x_j\le t_j$; if $e_j=0$ its shift is below $N$
+and its source ends beyond $x_j+2N>t_j$, contributing $1$, while if
+$e_j=1$ that source ends at or below $x_j$, contributing $0$.  Every target
+in block $j$ is at most $t_j$, and by
+Lemma~\ref{lem:params}\ref{it:band} the $n_j$ sources given a shift at
+most $\Lambda_{j+1}$ end beyond $t_j$, so block $j$ contributes at least
+$n_j$.  Therefore
+\begin{equation}
+  \label{eq:leak}
+  n_j+(1-e_j)\ \le\ a+b-2 .
+\end{equation}
+
+Write $F_j$ for the number of sources of one color in block $j$.
+Each of the $2F_j$ sources of block $j$ receives a big shift, or a shift
+at most $\Lambda_{j+1}$, or one from $S_0\uplus\dots\uplus S_j$, these
+cases being exhaustive by Lemma~\ref{lem:params}\ref{it:band}.  The third
+occurs at least $2F_j-(A_j-e_j)-n_j\ge2F_j-A_j-(a+b-3)$ times by
+\eqref{eq:leak}.  As $|S_0\uplus\dots\uplus S_{q^*-1}|=\sum_{j<q^*}2F_j$,
+at most
+\[
+  \sum_{j<q^*}\bigl(A_j+a+b-3\bigr)\ \le\ (2r+1)+(2r+1)(a+b-3)\ =\ r'
+\]
+of its elements go elsewhere.
+\end{proof}
+
+\begin{lemma}
+\label{lem:IP}
+$G(a,b,r)$ satisfies Definition~\ref{def:spec}\ref{it:IPabr}.
+\end{lemma}
+
+\begin{proof}
+Induct on $a+b$, and suppose for contradiction that some injection
+$\phi\colon Y_\R\uplus Y_\Bl\to S^{+r}(G)$ satisfies
+\begin{equation}
+  \label{eq:cheap}
+  D_\R(\phi)\le a-1
+  \qquad\text{and}\qquad
+  D_\Bl(\phi)\le b-1 .
+\end{equation}
+
+\smallskip
+\noindent\emph{Base case, $\min(a,b)=1$.}  Here $\lmax(G)=1$, so
+$S^{+r}(G)$ consists of $F$ ones, $r$ twos and $F$ zeros, that is $F+r$
+positive shifts.  Fix $u<F/a$ and evaluate \eqref{eq:cheap} at $t=3u$.
+The points of $Z_\R$ at or below $3u$ are those of the groups $u'\le u$,
+namely $a(u+1)$ of them.  A point of $Y_\R$ from a group $u'<u$ ends at
+most at $3u'+1\le3u$; one from a group $u'>u$ ends at least at
+$(3u'+1)-2>3u$; and one from group $u$ ends at or below $3u$ exactly when
+its shift is positive.  So the red difference at $3u$ equals $a$ minus
+the number of positive shifts received by group $u$, and
+\eqref{eq:cheap} forces that number to be at least $1$.  The same holds
+for each of the $F/b$ blue groups, so the two colors together consume at
+least
+\[
+  \frac Fa+\frac Fb=\frac{F}{\min(a,b)}+\frac{F}{\max(a,b)}=F+(r+1)
+\]
+positive shifts, one more than are available.
+
+\smallskip
+\noindent\emph{Inductive step, $a,b\ge2$.}  There are $2r+1$ big shifts
+and $2r+2$ groups, so $A_{q^*}=0$ for some $q^*$; fix such a $q^*$.  Let
+$(a',b')$ be the target pair of $G_{q^*}$, so $(a',b')=(a-1,b)$ if
+$q^*\le r$ and $(a,b-1)$ otherwise, the color whose target dropped being
+that of spanning pair $q^*$.
+
+Fix $\tau\in[0,W(G_{q^*}))$ and evaluate \eqref{eq:cheap} at
+$t(\tau):=x_{q^*}+\sigma_{q^*}\tau\in[x_{q^*},x_{q^*}+N)$.  By
+Lemma~\ref{lem:local} the groups $p\ne q^*$ contribute at least $0$, and
+spanning pair $q^*$, receiving no big shift, contributes $1$ on its own
+color.  Hence block $q^*$ alone contributes at most $a'-1$ in red and at
+most $b'-1$ in blue at $t(\tau)$.
+
+We now simulate $\phi$ inside $G_{q^*}$; replacing any received shift by
+a larger one only pushes its source further left, which cannot increase
+any surplus and therefore preserves the contradiction.  Assign to each
+source $w$ in block $q^*$ a local shift $\mu_w$, according to the shift
+$\tilde\lambda$ it received:
+\begin{enumerate}[label=(\alph*),leftmargin=*]
+\item if $\tilde\lambda=L_{q^*}+\sigma_{q^*}\mu\in S_{q^*}$, set
+  $\mu_w:=\mu$;
+\item if $\tilde\lambda>\Lambda_{q^*}$, set $\mu_w:=\lmax(G_{q^*})+1$.
+  Since $A_{q^*}=0$ we have $\tilde\lambda\le\Lambda_0$, so
+  $\tilde\lambda<L_{q^*}+\sigma_{q^*}\mu_w$ by
+  Lemma~\ref{lem:params}\ref{it:over}; and by Lemma~\ref{lem:leak} this
+  case arises at most $r'$ times;
+\item if $\tilde\lambda<L_{q^*}$, let $\mu_w$ be any element of
+  $S(G_{q^*})$ not used in case (a) or earlier in case (c), which is
+  possible since cases (a) and (c) together involve at most
+  $|S(G_{q^*})|$ points.
+\end{enumerate}
+The cases are exhaustive: $\tilde\lambda$ is not big, and by
+Lemma~\ref{lem:params}\ref{it:band} the only elements of $S^{+r}(G)$ in
+$[L_{q^*},\Lambda_{q^*}]$ are those of $S_{q^*}$.
+In cases (b) and (c) the replacement $L_{q^*}+\sigma_{q^*}\mu_w$ is at
+least $\tilde\lambda$, so no surplus increases, and $w\mapsto\mu_w$ is an
+injection into $S^{+r'}(G_{q^*})$: case (a) uses distinct elements of
+$S(G_{q^*})$, case (c) distinct unused ones, and case (b) at most $r'$
+copies of $\lmax(G_{q^*})+1$.  By \eqref{eq:local} the contribution of
+block $q^*$ at $t(\tau)$ equals the corresponding difference for
+$w\mapsto\mu_w$ at $\tau$, so that injection has red surplus at most $a'-1$
+and blue surplus at most $b'-1$, contradicting the induction hypothesis for
+$G_{q^*}$.
+\end{proof}
+
+\subsection{Size}
+\label{sec:size}
+
+\begin{lemma}
+\label{lem:size}
+$G_d=G(d,d,0)$ has $F(G_d):=|Y_\R(G_d)|\le d^{O(d^2)}$ and
+$\log_2m(G_d)\le d^{O(d^2)}$.
+\end{lemma}
+
+\begin{proof}
+For $d=1$ the instance is a base case with $F=1$, so let $d\ge2$.
+In the recursion tree rooted at $(d,d,0)$ the quantity $a+b$ drops by one
+per level and a leaf occurs as soon as $\min(a,b)=1$, so the depth is at
+most $2d-3$.  A node with parameter $r$ has children with
+$r'=(2r+1)(a+b-2)$, whence $r'+1\le(2r+2)\cdot2d=4d(r+1)$; as the root has
+$r=0$, a node at depth $j$ satisfies $r+1\le(4d)^j$.  Put
+$\Pi(d):=\prod_{j=0}^{2d}4(4d)^j=d^{O(d^2)}$.
+
+A leaf has $F=\max(a,b)(r+1)\le2d(r+1)$ and an internal node has
+$F=(r+1)+\sum_qF(G_q)\le3(r+1)\max_qF(G_q)$; unrolling gives
+$F(G_d)\le\Pi(d)$.  A leaf has $W=3F-2$ and $\lmax=1$, so
+$\log_2m(G)=O(d\log d)$.  For an internal node put $m^*:=\max_qm(G_q)$, so
+$M=m^*+2$; by Lemma~\ref{lem:params}\ref{it:mag},
+\begin{align*}
+  \log_2m(G)&=\log_2(14r+13)+(2r+2)\log_2(m^*+2)\\
+   &<4(r+1)+(2r+2)(\log_2m^*+1)\ <\ 4(r+1)\log_2m^*,
+\end{align*}
+the last step using $m^*>8$, which holds because a child of an internal
+node has $r'\ge2$ and hence $m\ge3\cdot6-1=17$ at a leaf and
+$m\ge13N$ otherwise.  Unrolling gives $\log_2m(G_d)\le\Pi(d)$.
+\end{proof}
+
+Lemmas~\ref{lem:LP}, \ref{lem:IP} and \ref{lem:size} prove
+Theorem~\ref{thm:game}.
+
+
+\section{From the Game to the Integrality Gap}
+\label{sec:lp}
+
+Throughout this section $d\ge2$ is even and $G$ is a $d$-coupled
+instance with $F$ sources in each color and $m(G)\le M$; we write
+$\phi^+$ and $\phi^-$ for the two plays of
+Definition~\ref{def:coupled}\ref{it:lp}, with surpluses $(\le d,0)$ and
+$(0,\le d)$.  We
+construct from $G$ a bin packing instance $I$ and prove
+Theorem~\ref{thm:reduction}, which with Theorem~\ref{thm:game} gives
+Corollary~\ref{cor:gap}.  The construction is that of \cite{OAI26,DA26};
+we give it in full because the statement we need is quantitative.
+
+\subsection{How sources, targets and shifts become bins}
+\label{sec:dict}
+
+Every item will have size $1/3$ plus a small signed perturbation, and
+the $3B$ items come in three kinds of $B$ each: \emph{source items}
+carrying an offset $+y$, \emph{target items} carrying $-z$, and
+\emph{shift items} carrying $-\lambda$.  A coarse integer code in each
+size, introduced in Section~\ref{sec:instance}, forces a bin whose codes
+cancel --- a \emph{clean} bin --- to hold one item of each kind, and
+such a bin fits exactly when the offsets do:
+\[
+  (+y)+(-z)+(-\lambda)\ \le\ 0
+  \qquad\Longleftrightarrow\qquad
+  y-\lambda\ \le\ z .
+\]
+Packing all $3B$ items into $B$ clean bins is therefore a play of the
+game together with a matching of its shifted sources into its targets,
+which by Lemma~\ref{lem:hall} exists precisely when the prefix surplus
+is nonpositive everywhere.
+
+Two further devices are needed.  First, the colors are kept apart: we
+scale $G$ into $[0,0.1)$, leave red there, and translate blue by $+4$
+into $[4,4.1)$, which leaves $y-\lambda\le z$ unchanged.  Since no shift
+exceeds $1$, a shifted blue source never drops below $3$, so the
+counting below can treat the red part of the line and the blue part
+separately, while the sources of both colors still compete for the
+same shift items.  Second, neither one-sided play is a packing, as each
+leaves a surplus of $d$ in one color.  We therefore add $d$
+\emph{auxiliary} red source--target pairs at $(+1,-1)$, which the codes
+allow to pair only with $d$ auxiliary red shift items, $d/2$ of value
+$1$ and $d/2$ of value $0$, and likewise $d$ auxiliary blue pairs at
+$(+5,-5)$.  An auxiliary red source given a unit shift drops to $0$,
+below every red target of $G$, and so cancels one unit of red surplus
+across the whole red region; given a zero shift it stays at $1$ and
+cancels nothing (Figure~\ref{fig:layout}).  This is what separates the
+two bounds.  A fractional solution may use each red unit shift twice
+in a family of triples following $\phi^+$, and each blue unit shift
+twice in a family following $\phi^-$; averaging the two covers every
+item exactly once, so $\LP(I)=B$.  An integral packing owns only $d/2$
+unit shifts of each color, each in a single bin, so whichever color
+the game forces to surplus $d$ keeps at least $d/2$ uncancelled
+targets, and each of them costs a bin.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[->] (-0.3,0) -- (11.4,0) node[right] {$\mathbb R$};
+  \foreach \x/\l in {0/{0},2.6/{1},7/{4},9.6/{5}}{
+    \draw (\x,-0.1) -- (\x,0.1); \node[font=\small,below] at (\x,-0.12) {$\l$};}
+  \draw[|-|,thick] (0,0.45) -- (1.0,0.45);
+  \node[font=\scriptsize,above] at (0.5,0.5) {$Y_\R,Z_\R$};
+  \draw[|-|,thick] (7,0.45) -- (8.0,0.45);
+  \node[font=\scriptsize,above] at (7.5,0.5) {$Y_\Bl,Z_\Bl$};
+  \fill (2.6,0) circle (2.3pt); \draw (2.6,0) circle (4pt);
+  \fill (9.6,0) circle (2.3pt); \draw (9.6,0) circle (4pt);
+  \node[font=\scriptsize,above] at (2.6,0.18) {$d\times(+1,-1)$};
+  \node[font=\scriptsize,above] at (9.6,0.18) {$d\times(+5,-5)$};
+  \draw[->,thick] (2.5,-0.62) -- (0.1,-0.62);
+  \node[font=\scriptsize,below] at (1.3,-0.6) {unit shift};
+  \draw[->,thick] (9.5,-0.62) -- (7.1,-0.62);
+  \node[font=\scriptsize,below] at (8.3,-0.6) {unit shift};
+\end{tikzpicture}
+\caption{The layout.  The game occupies the leftmost tenth of $[0,1]$ in
+red and of $[4,5]$ in blue.  An auxiliary source at $1$ (or $5$) given a unit
+shift drops to $0$ (or $4$), cancelling one unit of prefix surplus across
+the whole of the color's range.}
+\label{fig:layout}
+\end{figure}
+
+\subsection{The instance}
+\label{sec:instance}
+
+Every item of $I$ stands for one number, and its size has the form
+\begin{equation}
+  \label{eq:size}
+  a_i\ =\ \frac13+\frac{p(i)}{140}+\frac{w(i)}{2800},
+\end{equation}
+where the \emph{position} $w(i)$ is the number it stands for, signed
+according to the item's type, and the \emph{code} $p(i)$ is a small
+integer recording that type.  The coarse term dominates the fine one, so
+the codes decide which triples of items may share a bin at all, and only
+inside a triple whose codes cancel does the position decide whether the
+bin fits.
+
+Put $\varepsilon:=\frac1{10(M+1)}$, so that multiplying by $\varepsilon$
+carries every number of $G$ into $[0,0.1)$, and $B:=2F+2d$.  There are
+three kinds of item, $B$ of each.
+\begin{itemize}[leftmargin=*]
+\item \emph{Type $Y$ (sources)}: one item at position $+\varepsilon y$ for each
+  $y\in Y_\R$ and one at $+(4+\varepsilon y)$ for each $y\in Y_\Bl$,
+  together with $d$ red \emph{auxiliary} items at $+1$ and $d$ blue ones
+  at $+5$.
+\item \emph{Type $Z$ (targets)}: one item at $-\varepsilon z$ for each $z\in Z_\R$
+  and one at $-(4+\varepsilon z)$ for each $z\in Z_\Bl$, together with
+  $d$ red auxiliary items at $-1$ and $d$ blue ones at $-5$.
+\item \emph{Type $S$ (shifts)}: one item at $-\varepsilon\lambda$ for each
+  $\lambda\in S$, together with $d$ red auxiliary items, half of them at
+  $-1$ and half at $0$, and $d$ blue auxiliary items, likewise.
+\end{itemize}
+The signs are chosen so that a triple holding one item of each kind, say
+standing for $y$, $z$ and $\lambda$, has positions summing to
+$y-z-\lambda$.  The red items occupy $[0,1]$ and the blue ones $[4,5]$,
+the numbers of $G$ compressed into the leftmost tenth of each and the
+auxiliary items parked at the far end.
+
+The codes must separate the three kinds and, within a kind, keep the
+red auxiliary items apart from the blue.  Give each item a \emph{tag}
+$s(i)\in\{+1,0,-1\}$, equal to $+1$ on the red auxiliary sources and
+shifts, to $-1$ on the blue ones, and to $0$ on every other item (all
+targets and every item standing for a number of $G$), and set
+\[
+  p(i):=6+s(i)\ \text{ on a source},\qquad
+  p(i):=-1\ \text{ on a target},\qquad
+  p(i):=-5-s(i)\ \text{ on a shift},
+\]
+so the codes are $7,6,5$ on the sources, uniformly $-1$ on the targets,
+and $-6,-5,-4$ on the shifts.  They satisfy $|p(i)|\le7$ and, over the
+whole instance, sum to $(12F+12d)-(2F+2d)-(10F+10d)=0$.
+
+\subsection{Which triples fit}
+
+Call a triple $T$ \emph{clean} if its codes sum to zero, that is if
+$\sum_{i\in T}p(i)=0$.
+
+\begin{lemma}
+\label{lem:range}
+Every $a_i$ lies in $(4/15,2/5)$, so no bin holds four items and
+$\LP(I)\ge B$.  Every feasible triple has $\sum p(i)\le0$, and a clean
+triple is feasible if and only if $\sum w(i)\le0$.
+\end{lemma}
+
+\begin{proof}
+The two perturbations in \eqref{eq:size} are at most $7/140=1/20$ and
+$5/2800$ in absolute value, so $|a_i-\frac13|<\frac1{15}$ and
+$a_i\in(4/15,2/5)$.  In particular $a_i>1/4$, so every feasible
+configuration holds at most three items and any feasible $y$
+for~\eqref{eq:clp} has
+$3\sum_Sy_S\ge\sum_S|S|y_S=\sum_i\sum_{S\ni i}y_S\ge3B$.  Over a triple
+the fine terms total at most $15/2800<1/140$, so they can never
+outweigh a nonzero $\sum_Tp(i)$; the two claims follow.
+\end{proof}
+
+\begin{lemma}
+\label{lem:triples}
+A triple is clean if and only if it consists of one item of each kind
+whose source and shift have equal tags.  Such a triple, standing for
+$y$, $z$ and $\lambda$, is feasible if and only if $y-\lambda\le z$.
+\end{lemma}
+
+\begin{proof}
+A triple with no source item has code sum at most $-3$, and one with
+two or more has code sum at least $5+5-6=4$; so a clean triple has
+exactly one, say of code $6+s$, and its other two codes sum to
+$-(6+s)\in\{-7,-6,-5\}$.  Two target items sum to $-2$ and two shift
+items to at most $-8$, so those two items are one of each type, and
+$-1+(-5-s')=-6-s'$ forces $s'=s$.  Conversely any such triple is
+clean.  Equal tags means that the source and the shift are both red
+auxiliary, both blue auxiliary, or both drawn from $G$, since the tag
+$+1$ occurs only on the red auxiliary source and shift items and $-1$
+only on the blue ones; the target is unconstrained.
+Feasibility is Lemma~\ref{lem:range}, the positions summing to
+$y-z-\lambda$.
+\end{proof}
+
+\begin{lemma}
+\label{lem:robust}
+Suppose $|p(i)|\le P$ for every item $i$, $\sum_i p(i)=0$, and every
+feasible triple has $\sum_{i\in T}p(i)\le0$ (with no bin holding four
+items).  Then every packing of $I$ into $B+m$ bins has at least
+$B-(2+6P)m$ bins that are clean triples.  In particular, for $I$ above
+($P=7$), at least $B-44m$ bins are clean triples.
+\end{lemma}
+
+\begin{proof}
+Say the packing uses $b_3$ bins with three items and $b_{\le2}$ with
+fewer.  From $3B\le3b_3+2b_{\le2}$ and $b_3+b_{\le2}\le B+m$ we get
+$b_{\le2}\le3m$ and $b_3\ge B-2m$.  The small bins hold at most $6m$
+items, of total code at most $6Pm$ since $|p(i)|\le P$; as all codes
+sum to $0$, the three-item bins have total code at least $-6Pm$.  Each
+has integer code sum at most $0$ by assumption, so at most $6Pm$ of
+them have code sum at most $-1$, leaving at least $b_3-6Pm\ge B-(2+6P)m$
+clean triples.
+\end{proof}
+
+\subsection{The fractional solution}
+
+\begin{lemma}
+\label{lem:lpval}
+$\LP(I)=B$.
+\end{lemma}
+
+\begin{proof}
+We build two families $T^+$ and $T^-$ of $B$ feasible clean triples,
+each covering every source and target item exactly once.  In $T^+$, give each of the $d$ red auxiliary source items
+one of the $d/2$ red auxiliary shifts of value $1$, each used twice, so
+that all of them drop to $0$; give each of the $d$ blue auxiliary source
+items one of the $d/2$ blue auxiliary shifts of value $0$, each used
+twice, so that all of them stay at $5$; and distribute the $2F$
+shifts from $G$ among the $2F$ sources from $G$ according to $\phi^+$.
+Assign the $B$ resulting points to the $B$ target items in
+nondecreasing order.  By Lemma~\ref{lem:hall} this is legitimate once the
+surplus is at most $0$, which we check at every threshold $\theta$:
+
+\begin{itemize}[leftmargin=*]
+\item $\theta<0$: no target item lies at or below $\theta$.
+\item $\theta\in[0,1)$: the target items at or below $\theta$ are
+  the red ones from $G$ with $\varepsilon z\le\theta$, while the points
+  at or below $\theta$ comprise the $d$ auxiliary ones at $0$ together
+  with the red ones from $G$ at $\varepsilon(y-\lambda)\le\theta$.  The
+  difference is the red surplus of $\phi^+$ at $\theta/\varepsilon$
+  minus $d$, hence at most $d-d=0$.
+\item $\theta\in[1,4)$: all $F+d$ red target items and all $F+d$ red
+  points lie at or below $1$, and no blue target item lies below
+  $4$.
+\item $\theta\in[4,5)$: the red items cancel, the blue auxiliary items
+  all sit at $5>\theta$, and the blue items from $G$ contribute the blue
+  surplus of $\phi^+$ at $(\theta-4)/\varepsilon$, at most $0$.
+\item $\theta\ge5$: every item lies at or below $\theta$.
+\end{itemize}
+
+Let $T^-$ be the mirror image: the red auxiliary source items take
+the $d/2$ red auxiliary shifts of value $0$ and stay at $1$, the blue
+ones take the $d/2$ blue auxiliary shifts of value $1$ and drop to $4$,
+and the items from $G$ follow $\phi^-$.
+
+Give every triple of $T^+$ and every triple of $T^-$ weight $1/2$.  Each item from $G$ and
+each auxiliary target or source item occurs once in each family, for
+total weight $1$; a red auxiliary shift of value $1$ occurs twice in
+$T^+$ and never in $T^-$, again for total weight $1$, and one of value
+$0$ the other way round, and likewise in blue.  Hence
+$3\sum_Ty_T=\sum_i\sum_{T\ni i}y_T=3B$, so $\LP(I)\le B$, and
+Lemma~\ref{lem:range} gives the matching lower bound.
+\end{proof}
+
+\subsection{The integral lower bound}
+
+The lower bound rests on one counting lemma.  We state it abstractly,
+since Section~\ref{sec:hard} applies it once per vertex of a graph.
+
+\begin{lemma}[Switch]
+\label{lem:switch}
+Let $G$ be $d$-coupled with $m(G)\le M$ and let $\kappa>0$ satisfy
+$\kappa M\le0.1$.  Suppose we are given a multiset $\mathcal Z$ of
+reals, the \emph{targets}, and a family $\mathcal T$ of objects called
+\emph{triples}, each with a real \emph{point}, such that
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item $\mathcal Z$ consists of $\kappa z$ for each $z\in Z_\R$, of
+  $4+\kappa z$ for each $z\in Z_\Bl$, of $E$ further targets in
+  $[0.1,4)$, and of targets at or above $5$;
+\item some triples are \emph{game triples}: for a set of pairs
+  $(y,\lambda)$ with distinct $y\in Y_\R\uplus Y_\Bl$ and distinct
+  $\lambda\in S$, one triple with point $\kappa(y-\lambda)$ if $y$ is red
+  and $4+\kappa(y-\lambda)$ if $y$ is blue;
+\item at most $E$ of the remaining triples have point below $4$;
+\item for every $\theta$, the number of triples with point at most
+  $\theta$ is at least the number of targets at most $\theta$, minus
+  $\beta$.
+\end{enumerate}
+Let $x^\R$ be the number of non-game triples with point below $0.1$,
+and $x^\Bl$ the number with point in $[4,5)$.  Then
+$\max(x^\R,x^\Bl)\ge d-\beta$.
+\end{lemma}
+
+\begin{proof}
+Extend the pairs of~(ii) to a play $\phi$ of $G$ by assigning the
+remaining sources arbitrarily to the remaining shifts.  By
+Definition~\ref{def:coupled}\ref{it:ip} some color has surplus at least
+$d$ under $\phi$, attained at some $t\in[0,M)$.  Game triples with a
+red source have point $\kappa(y-\lambda)\le\kappa M\le0.1$ and those
+with a blue source have point $4+\kappa(y-\lambda)\in[3.9,4.1]$.
+
+Suppose the color is red and put $\theta:=\kappa t<0.1$.  By~(i) the
+targets at most $\theta$ are the $\kappa z$ with $z\in Z_\R$, $z\le t$.
+The triples with point at most $\theta$ are red game triples with
+$y-\lambda\le t$, at most $|Y^\phi_\R\cap(-\infty,t]|$ of them, and
+non-game triples with point below $0.1$, at most $x^\R$.  So~(iv) gives
+$x^\R+|Y^\phi_\R\cap(-\infty,t]|\ge|Z_\R\cap(-\infty,t]|-\beta$, that
+is $x^\R\ge\surp_\R(\phi,t)-\beta\ge d-\beta$.
+
+Suppose the color is blue and put $\theta:=4+\kappa t\in[4,4.1)$.  The
+targets at most $\theta$ are all $F$ red ones, the $E$ further ones,
+and the $4+\kappa z$ with $z\in Z_\Bl$, $z\le t$.  The triples with
+point at most $\theta$ are red game triples (at most $F$), blue game
+triples with $y-\lambda\le t$ (at most $|Y^\phi_\Bl\cap(-\infty,t]|$),
+non-game triples with point below $4$ (at most $E$ by~(iii)) and
+non-game triples with point in $[4,\theta]$ (at most $x^\Bl$).
+Cancelling $F+E$ in~(iv) gives $x^\Bl\ge\surp_\Bl(\phi,t)-\beta\ge
+d-\beta$.
+\end{proof}
+
+For the instance $I$ the lemma is applied as follows.  Fix a packing
+of $I$ and let $\beta$ bound the number of target items lying outside
+clean triples.  Take $\kappa:=\varepsilon$, let $\mathcal Z$ consist of
+the coordinates $-w(i)$ of the target items, and let $\mathcal T$ be
+the clean triples, the point of a triple being the sum of the positions
+of its source and shift items, which for a triple standing for $y$,
+$z$, $\lambda$ is the shifted source $y-\lambda$.  Condition~(i) holds
+with $E:=d$, the further targets being the red auxiliary ones at $1$.
+The game triples are the clean triples whose source comes from $G$; by
+Lemma~\ref{lem:triples} their shift then also comes from $G$, so
+distinct game triples use distinct sources and distinct shifts.  The
+remaining clean triples have an auxiliary source: red ones have point
+$1$ or $0$, and there are $d$ of them, giving~(iii); blue ones have
+point $5$ or $4$.  A clean triple is feasible, so by
+Lemma~\ref{lem:triples} its point is at most its target coordinate; as
+distinct clean triples use distinct target items, at most $\beta$
+target items at most $\theta$ lie outside clean triples, which
+is~(iv).  Finally $x^\R$ and $x^\Bl$ count the clean triples whose
+auxiliary source receives a unit shift, that is, the clean triples
+using a red, respectively blue, auxiliary shift item of value~$1$.
+
+\begin{theorem}
+\label{thm:reduction}
+With $I$ as above, $\LP(I)=B$ and $\OPT(I)\ge B+d/88$.  The items of $I$
+lie in $(4/15,2/5)$ and have denominators $O(M)$.
+\end{theorem}
+
+\begin{proof}
+In a packing into $B+m$ bins, Lemma~\ref{lem:robust} leaves at most $44m$
+of the $B$ target items outside clean triples, so
+Lemma~\ref{lem:switch} applies with $\beta=44m$.  But $I$ contains only
+$d/2$ auxiliary shift items of value $1$ in each color, and each lies
+in one bin, so $x^\R,x^\Bl\le d/2$.  Hence $d/2\ge d-44m$ and
+$m\ge d/88$.
+\end{proof}
+
+\begin{corollary}
+\label{cor:gap}
+For infinitely many $n=3B$ there is a bin packing instance $I$ of $n$
+items in $(4/15,2/5)$ with $\LP(I)=B$ and
+$\OPT(I)\ge B+\Omega(\sqrt{\log n/\log\log n})$, and the same bound holds
+with $n$ replaced by the binary encoding length of $I$.
+\end{corollary}
+
+\begin{proof}
+Apply Theorem~\ref{thm:reduction} to the instance $G_d$ of
+Theorem~\ref{thm:game} for each even $d\ge2$.  Then $n=6F+6d\le
+d^{O(d^2)}$ and $\log M\le d^{O(d^2)}$, so both $n$ and the encoding
+length $O(n\log M)$ are $2^{O(d^2\log d)}$.  Hence
+$d=\Omega(\sqrt{\log n/\log\log n})$ and $\OPT(I)-\LP(I)\ge d/88$.
+\end{proof}
+
+
+\section{NP-Hardness}
+\label{sec:hard}
+
+We now place one copy of the instance of Section~\ref{sec:lp} at each
+vertex of a simple graph $H=(V,E)$ with $n$ vertices and $m$ edges; we
+write $\tau(H)$ for its vertex cover number.  The two
+colors become a binary choice at each vertex, red is made globally
+scarce, and an edge gadget forces every edge to have a red endpoint; the
+red vertices are then a vertex cover.
+
+\begin{theorem}
+\label{thm:gvc}
+There is an absolute constant $K_1$ such that for every integer $c\ge0$ and
+$\rho\in(0,1]$ the following holds with $\beta:=K_1c$,
+$d:=\lceil40\beta/\rho\rceil+1$ and $\ell :=2n\beta+1$.  From a graph $H$ on
+$n$ vertices with $m$ edges and an integer target $0\le k\le n$ one can construct, in time
+polynomial in $n$, $m$ and the size of $G_d$, a bin packing instance $I$
+with $3B$ items in $(4/15,2/5)$ such that
+\begin{enumerate}[label=(\roman*),leftmargin=*]
+\item if $\tau(H)\le k$ then $\OPT(I)=\LP(I)=B$;
+\item if $\OPT(I)\le B+c$ then $\tau(H)<k+\rho n$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof of Theorem~\ref{thm:hard} from Theorem~\ref{thm:gvc}]
+By H\aa stad~\cite{Has01} there is $\rho_0>0$ for which distinguishing
+$\tau(H)\le k$ from $\tau(H)\ge k+\rho_0n$ is NP-hard.  Take $c$ largest
+with $d=\lceil40K_1c/\rho_0\rceil+1$ satisfying $d^{O(d^2)}\le n$; then
+the reduction runs in polynomial time, the resulting bin packing instance
+has $n'=\mathrm{poly}(n)$ items, and
+$c=\Theta(d)=\Omega(\sqrt{\log n'/\log\log n'})$.
+\end{proof}
+
+\subsection{How the reduction works}
+
+At every vertex $v$ we place a copy of the instance of
+Section~\ref{sec:lp}, built from the same $G_d$.  By
+Lemma~\ref{lem:switch} such a copy can only be packed by spending about
+$d$ unit shifts of one color, and that binary choice, red or blue, is
+what the reduction reads off.  The unit shifts are pooled: the instance
+contains $dk$ red and $d(n-k)$ blue unit shifts altogether, so at most
+$k$ vertices can be red, and red will mean ``in the cover''.
+
+An edge gadget forces every edge to have a red endpoint.  For each edge
+$e$ and each of $\ell$ repetitions we fix a position $p=(e,j)$ with
+coordinate $b_p$ on the line, and give each endpoint $v$ of $e$ there
+$d$ edge targets at $b_p-\Delta$, $d$ \emph{short} sources at
+$b_p-\Delta$ and $d$ \emph{long} sources at $b_p$.  A short source
+already sits on its target.  A long source sits $\Delta$ above its
+target, and clearing it in an ordinary bin costs one unit of surplus,
+which a red vertex can afford --- its $d$ unit shifts produce a surplus
+of $d$ at the far left that covers every position at once --- and a blue
+vertex cannot.  So a red vertex clears its long sources and has its
+short ones left over, and a blue vertex the reverse.  The leftovers are
+cleared by a second kind of bin: each position carries $d$ \emph{keys}
+for each of its two endpoints, and each edge carries $d\ell$
+\emph{permits} and $d\ell$ \emph{non-permits}, collectively called
+\emph{tokens}.  A key takes one leftover source of its endpoint together
+with one token, and the coordinates are chosen so that a long source
+needs a permit while a short one accepts either
+(Figure~\ref{fig:edge}).  An edge owns only $d\ell$ permits, enough for
+the long sources of one endpoint but not of two, so at most one endpoint
+of each edge is blue.
+
+Finally, vertices must not mix: a packing has to be stopped from pairing
+one vertex's source with another's target.  A third scale, between the
+code and the position, carries the vertex label and is arranged so that
+in any clean bin the labels of the source and of the shift are at most
+the label of the target.  A prefix count over the labels then shows
+that only $O(c)$ items in all can cross labels, so the error at each
+vertex is $O(c)$, whatever its degree.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[->] (-0.3,0) -- (11.4,0) node[right] {$\mathbb R$};
+  \draw (1,0) circle (2.3pt); \fill (1,-0.0) circle (0pt);
+  \node[font=\scriptsize,below=5pt] at (0.6,0) {target, short};
+  \node[font=\scriptsize,below=14pt] at (1,0) {$b_p-\Delta$};
+  \fill (2,0) circle (2.3pt);
+  \node[font=\scriptsize,below=5pt] at (2,0) {long};
+  \node[font=\scriptsize,below=14pt] at (2,0) {$b_p$};
+  \draw (8,0) circle (2.3pt);
+  \node[font=\scriptsize,below=5pt] at (8,0) {key};
+  \node[font=\scriptsize,below=14pt] at (8,0) {$b_p+\alpha_e$};
+  \draw[dashed] (8,-0.3) -- (8,1.9);
+  \draw[->,thick] (1.1,0.5) -- (7.9,0.5);
+  \node[font=\scriptsize,above] at (4.5,0.5) {short $+$ non-permit \ $\checkmark$};
+  \draw[->,thick] (2.1,1.1) -- (7.9,1.1);
+  \node[font=\scriptsize,above] at (5,1.1) {long $+$ permit \ $\checkmark$};
+  \draw[->,thick] (2.1,1.7) -- (8.9,1.7);
+  \node[font=\scriptsize,above] at (5.5,1.7) {long $+$ non-permit \ $\times$};
+\end{tikzpicture}
+\caption{One position $p=(e,j)$.  A token slides its source
+\emph{rightward}, by $\alpha_e$ for a permit and by $\alpha_e+\Delta$ for a
+non-permit, and the bin fits only if the source lands at or before the
+key.  A long source therefore needs a permit, of which each edge has only
+$d\ell $.}
+\label{fig:edge}
+\end{figure}
+
+\subsection{The reduction}
+
+We build the instance in three layers: the position coordinates, the
+nine item classes with their coarse codes, and the intermediate vertex-label
+scale.
+
+\paragraph{Position and edge coordinates.}
+Order the \emph{positions} $[m]\times[\ell ]$ lexicographically.  We assign
+each position $p=(e,j)$ a coordinate $b_p\in[\tfrac12,\tfrac9{16})$ and
+each edge $e$ a shift $\alpha_e\in[0,\tfrac1{16})$, together with a step
+$\Delta>0$, via base-$(\ell +1)$ encoding:
+\[
+  g:=\tfrac1{16(\ell +1)^m},\quad
+  \theta_e:=(\ell +1)^{e-1}-1,\quad
+  H_{e,j}:=j(\ell +1)^{e-1}-1,\quad
+  \Delta:=\tfrac g{10},
+\]
+and $b_{(e,j)}:=\tfrac12+gH_{e,j}$, $\alpha_e:=g\theta_e$.  Then
+$b_p\in[\tfrac12,\tfrac9{16})$ and $b_p+\alpha_e<\tfrac58$; if
+$p'>p=(e,j)$ then $b_{p'}-b_p\ge g(\theta_e+1)$; and if $f>e$ then
+$\theta_f-\theta_e\ge H_{e,\ell }+1$.  Write $P_v$ for the set of positions
+incident to $v$, so $\sum_v|P_v|=2m\ell $, and set
+$\varepsilon:=\tfrac1{10(M+1)}$ as before, where $M=m(G_d)$.
+
+\paragraph{Item classes and coarse codes.}
+Every item carries one of the nine classes in Table~\ref{tab:classes},
+a vertex \emph{label} $v\in[n]$ (except the three global classes marked
+$\dagger$), and a position $w(i)$.  The items of classes $Y_3,Z_1,S_3$
+with label $v$ form $v$'s copy of $G_d$, compressed by a further factor
+$g$ so as to sit in $[0,0.1g)$ (red) and $[4,4+0.1g)$ (blue), strictly
+left of all positions $b_p\ge\frac12$.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llcr}
+\hline
+Class & Contents (per vertex $v$; $\dagger$ marks global classes) & Count & $p(i)$\\
+\hline
+\multicolumn{4}{l}{\emph{Game copy (compressed by $g$)}}\\
+$Y_3$ & from $G_d$: $g\varepsilon y$ (red), $4+g\varepsilon y$ (blue) & $2F$ & $+8$\\
+$Z_1$ & from $G_d$: $-g\varepsilon z$ (red), $-(4+g\varepsilon z)$ (blue); & & \\
+      & \quad also $-1$ ($d$), $-5$ ($d$), and $-(b_p-\Delta)$ ($d$ per $p\in P_v$) & $2F+2d+d|P_v|$ & $-1$\\
+$S_3$ & from $G_d$: $-g\varepsilon\lambda$ & $2F$ & $-7$\\
+\hline
+\multicolumn{4}{l}{\emph{Auxiliary items and ordinary edge sources}}\\
+$Y_1$ & $+1$ ($d$); per $p\in P_v$, $d$ \emph{long} at $b_p$, $d$ \emph{short} at $b_p-\Delta$ & $d+2d|P_v|$ & $+3$\\
+$Y_2$ & $+5$ ($d$) & $d$ & $+6$\\
+$S_1^\dagger$ & $dk$ at $-1$, the remaining $d(n-k)+2dm\ell $ at $0$ & $dn+2dm\ell $ & $-2$\\
+$S_2^\dagger$ & $d(n-k)$ at $-1$, $dk$ at $0$ & $dn$ & $-5$\\
+\hline
+\multicolumn{4}{l}{\emph{Edge/Key gadget}}\\
+$Z_2$ & \emph{keys} $-(b_p+\alpha_e)$, $d$ per $p=(e,j)\in P_v$ & $d|P_v|$ & $+5$\\
+$S_4^\dagger$ & per edge $e$: $d\ell $ \emph{permits} at $\alpha_e$, $d\ell $ \emph{non-permits} at $\alpha_e+\Delta$ & $2dm\ell $ & $-8$\\
+\hline
+\end{tabular}
+\caption{The nine classes, grouped by role.  Each of $Y$, $Z$, $S$
+totals $B:=2Fn+2dn+4dm\ell $ items, and $\sum_i p(i)=0$.}
+\label{tab:classes}
+\end{table}
+
+The codes $p(i)$ are chosen so that only four combinations of classes
+can cancel.
+
+\begin{lemma}
+\label{lem:patterns}
+A triple has $\sum p(i)=0$ if and only if its classes are one of
+\[
+  (Y_1,Z_1,S_1),\quad (Y_2,Z_1,S_2),\quad (Y_3,Z_1,S_3),\quad (Y_1,Z_2,S_4).
+\]
+\end{lemma}
+
+\begin{proof}
+Direct inspection of the $165$ size-three multisets drawn from the
+nine codes $3$, $6$, $8$, $-1$, $5$, $-2$, $-5$, $-7$, $-8$.
+\end{proof}
+
+Call a triple satisfying Lemma~\ref{lem:patterns} \emph{clean}, and call
+a clean triple \emph{good} if all its labelled items carry the same
+vertex label.
+
+\paragraph{Three-scale item sizes.}
+To force clean triples to respect vertex labels, we insert a middle
+scale $q(i)$ between $p(i)$ and $w(i)$:
+\[
+  q(i):=\begin{cases}
+    +2\cdot3^{v} & i\in Y_1\cup Y_2,\\
+    +3^{v} & i\in Y_3\cup S_3,\\
+    -2\cdot3^{v} & i\in Z_1\cup Z_2,\\
+    0 & i\in S_1\cup S_2\cup S_4,
+  \end{cases}
+  \qquad
+  a_i:=\frac13+\gamma p(i)+\mu q(i)+\nu w(i),
+\]
+with $\gamma:=\frac1{160}$, $\mu:=\frac{\gamma}{200\cdot3^n}$ and
+$\nu:=\frac{\mu}{200}$.
+
+\begin{lemma}
+\label{lem:threescale}
+Every item lies in $(4/15,2/5)$, and in any packing into $B+c$ bins at
+least $B-50c$ bins are clean triples.  Every feasible clean triple has
+$\sum q(i)\le0$, which forces the labels of its $Y$- and $S_3$-items to
+be at most the label of its $Z$-item; equality holds if and only if the
+triple is good, in which case it is feasible if and only if
+$\sum w(i)\le0$.
+\end{lemma}
+
+\begin{proof}
+Since $|p(i)|\le8$, $|q(i)|\le2\cdot3^n$ and $|w(i)|\le5$, we have
+$|\gamma p|\le\frac1{20}$, $|\mu q|\le\frac{\gamma}{100}$ and
+$|\nu w|\le\frac{\mu}{40}$, so $|a_i-\frac13|<\frac1{16}$, giving the
+range.  Over a triple $|\mu\sum q|\le\frac{3\gamma}{100}<\gamma$ and
+$|\nu\sum w|\le\frac{15\mu}{200}<\mu$, so the three scales are read in
+order.  Every feasible triple has $\sum p(i)\le0$, so
+Lemma~\ref{lem:robust} with $P=8$ gives at least $B-(2+6\cdot8)c=B-50c$
+clean triples.  For a clean triple of type $(Y_1,Z_1,S_1)$,
+$(Y_2,Z_1,S_2)$ or $(Y_1,Z_2,S_4)$ the $S$-item has $q=0$ and
+$\sum q=2(3^{v_Y}-3^{v_Z})$, which is $\le0$ iff $v_Y\le v_Z$ and $0$
+iff $v_Y=v_Z$.  For type $(Y_3,Z_1,S_3)$,
+$\sum q=3^{v_Y}+3^{v_S}-2\cdot3^{v_Z}$; if $v_Y>v_Z$ or $v_S>v_Z$ then
+$3^{v_Y}+3^{v_S}\ge3^{v_Z+1}>2\cdot3^{v_Z}$, and otherwise the sum is
+$\le0$ with equality iff $v_Y=v_S=v_Z$.
+\end{proof}
+
+\begin{lemma}[Label isolation]
+\label{lem:isolate}
+Fix a packing into $B+c$ bins and let $\eta$ be the number of items not
+lying in a clean triple, so $\eta\le3(50c)=150c$.  For every vertex
+$v$, at most $4\eta$ target items with label $v$ lie outside good
+triples.
+\end{lemma}
+
+\begin{proof}
+Because every vertex has equal supply and demand of labels, any
+label-crossing clean triple ($v_Y<v_Z$ or $v_{S_3}<v_Z$) creates a
+deficit below $v_Z$ that can only be absorbed by the $\eta$ items outside
+clean triples.  Formally, write $Y(h)$, $Z(h)$, $Y_3(h)$, $S_3(h)$ for
+the items of those types with label at most $h$; by
+Table~\ref{tab:classes}, $|Y(h)|=|Z(h)|$ and $|Y_3(h)|=|S_3(h)|$ for
+every $h$.  By Lemma~\ref{lem:threescale} every clean triple has its
+$Y$-label and, if present, its $S_3$-label at most its $Z$-label.
+
+The number of clean triples with $Z$-label at most $h$ is at least
+$|Z(h)|-\eta$, and each has $Y$-label at most $h$; since at most
+$|Y(h)|$ clean triples have $Y$-label at most $h$, at most
+$|Y(h)|-|Z(h)|+\eta=\eta$ clean triples have $Y$-label at most $h$ and
+$Z$-label exceeding $h$.  Applying this inside class $Y_3$, at least
+$|Y_3(h)|-2\eta$ clean triples of type $(Y_3,Z_1,S_3)$ have $Z$-label at
+most $h$ (excluding at most $\eta$ non-clean $Y_3$-items and at most
+$\eta$ clean ones with $v_Y\le h<v_Z$); each consumes an $S_3$-item of
+label at most $h$, of which there are $|S_3(h)|=|Y_3(h)|$, so at most
+$2\eta$ clean triples have $S_3$-label at most $h$ and $Z$-label
+exceeding $h$.
+
+Now let $i$ be a target item of label $v$ outside every good triple.
+Then either $i$ lies outside every clean triple (at most $\eta$ items),
+or $i$ lies in a clean triple with $v_Y\le v-1<v_Z=v$ (at most $\eta$
+items, by the first bound at $h=v-1$), or $i$ lies in a clean triple of
+type $(Y_3,Z_1,S_3)$ with $v_{S_3}\le v-1<v_Z=v$ (at most $2\eta$ items,
+by the second bound at $h=v-1$).  In total there are at most
+$\eta+\eta+2\eta=4\eta$ such targets.
+\end{proof}
+
+We also record the feasibility condition for key triples $(Y_1,Z_2,S_4)$.
+
+\begin{lemma}
+\label{lem:keyfit}
+A good triple of type $(Y_1,Z_2,S_4)$ with key at $p=(e,j)$, edge source
+at $p'$ and token of edge $f$ is feasible only if $p'\le p$ and $f\le e$;
+when $p'=p$ and $f=e$ it is feasible unless the source is long and the
+token a non-permit.  A red auxiliary item never forms such a triple.
+\end{lemma}
+
+\begin{proof}
+The positions sum to $w_Y-(b_p+\alpha_e)+\alpha_f$ plus $\Delta$ if the
+token is a non-permit.  If $p'>p$ then $w_Y\ge b_{p'}-\Delta\ge
+b_p+g(\theta_e+1)-\Delta$ and the sum is at least $\frac9{10}g>0$; if
+$f>e$ then $\alpha_f-\alpha_e\ge g(H_{e,\ell }+1)$ while $w_Y-b_p\ge-gH_{e,\ell }-\Delta$,
+again leaving $\frac9{10}g>0$.  At $p'=p$, $f=e$ the sum is
+$\Delta\cdot(\mathbf{1}[\text{non-permit}]-\mathbf{1}[\text{short}])$.  A red
+auxiliary item has $w_Y=1$ while $b_p+\alpha_e<\frac58$, so the sum
+exceeds $\frac38$.
+\end{proof}
+
+\subsection{Completeness}
+
+Suppose $\tau(H)\le k$, and let $C$ be a vertex cover of $H$ with
+$|C|=k$.  For $v\in C$ give the $d$ red auxiliary source items of $v$
+the $d$ unit items of $S_1$, so that they drop to $0$; give the $d$ blue
+auxiliary ones $d$ zero items of $S_2$, so that they stay at $5$; pair
+$v$'s items from $G_d$ by $\phi^+$; and give all $d|P_v|$ \emph{long}
+sources zero items of $S_1$, so that each stays at its $b_p$.  The $d$
+points at $0$ supply a surplus of $d$ across all of $[0,1)$, which
+absorbs both the red surplus $\le d$ of $\phi^+$ near the origin and,
+since the intervals $[b_p-\Delta,b_p)$ are pairwise disjoint, the $d$
+long sources at whichever position is current; so by
+Lemma~\ref{lem:hall} the resulting $2F+2d+d|P_v|$ points match the
+$Z_1$-targets of $v$.  For $v\notin C$ do the reverse: red auxiliary items take zero items
+of $S_1$ and blue ones take unit items of $S_2$, the items from $G_d$
+follow $\phi^-$, and all \emph{short} sources take zero items of $S_1$
+and land exactly on their partners at $b_p-\Delta$.  This uses $dk$ unit
+items of $S_1$ and $d(n-k)$ of $S_2$, exactly the supply.
+
+The leftover edge sources are the short ones of covered endpoints and the
+long ones of uncovered endpoints.  At each position $p=(e,j)$ with
+$e=\{v_1,v_2\}$ at most one endpoint is uncovered, so at most $d$ long
+sources remain there; pair them with the $d$ permits of $e$ and the
+remaining short ones with non-permits.  By Lemma~\ref{lem:keyfit} every
+such triple fits, and all $B$ bins are full, so $\OPT(I)=\LP(I)=B$,
+where $\LP(I)\ge B$ follows because every item exceeds $1/4$
+(Lemma~\ref{lem:threescale}) and hence no bin holds four items.
+
+\subsection{Soundness}
+
+Fix a packing into $B+c$ bins.  Since $4\eta\le600c=K_1c=\beta$ with
+$K_1:=600$, Lemma~\ref{lem:isolate} shows that at most
+$\beta$ target items of each label $v$ lie outside good triples.
+Consequently, since every good triple is feasible and holds one target
+item of label $v$, for every $v$ and every $\theta\in\mathbb R$,
+\begin{equation}
+  \label{eq:local-count}
+  \#\{\text{good triples of label $v$ whose point is}\le\theta\}
+  \ \ge\ \#\{\text{target items of label $v$ at}\le\theta\}-\beta ,
+\end{equation}
+where the \emph{point} of a good triple is $w_Y+w_S$ (which satisfies
+$w_Y+w_S\le -w_Z$ by Lemma~\ref{lem:threescale}).  Let $x^\R_v$ and
+$x^\Bl_v$ count the good triples of label $v$ using a unit item of
+$S_1$, respectively $S_2$; then $\sum_vx^\R_v\le dk$ and
+$\sum_v(x^\R_v+x^\Bl_v)\le dn$.
+
+We derive Theorem~\ref{thm:gvc}(ii) in four steps.
+
+\begin{lemma}[Vertex commitment]
+\label{lem:commit}
+For every vertex $v$, $\max(x^\R_v,x^\Bl_v)\ge d-\beta$.
+\end{lemma}
+
+\begin{proof}
+We apply Lemma~\ref{lem:switch} with $\kappa:=g\varepsilon$, with
+$\mathcal Z$ the coordinates $-w(i)$ of the target items of label $v$,
+and with $\mathcal T$ the good triples of label $v$.  Condition~(i)
+holds with $E:=d+2d|P_v|$: besides the targets from $G_d$, label $v$
+has $d$ red auxiliary targets at $1$, $d|P_v|$ edge targets at
+$b_p-\Delta\ge\frac12-\Delta$ and $d|P_v|$ keys at $b_p+\alpha_e<\frac58$,
+all in $[0.1,4)$, and $d$ blue auxiliary targets at $5$.  The game
+triples of~(ii) are the good $(Y_3,Z_1,S_3)$-triples, whose sources
+and shifts are distinct items of label $v$ from $G_d$.  Every other
+good triple of label $v$ with point below $4$ contains a $Y_1$-item
+(a $Y_2$-item puts the point at $4$ or $5$), and there are
+$d+2d|P_v|=E$ such items, giving~(iii).  Condition~(iv) is
+\eqref{eq:local-count}.  Finally, a non-game good triple has point below
+$0.1$ exactly when it is a $(Y_1,Z_1,S_1)$-triple with a unit shift
+(point $w_Y-1\le0$; a zero shift or a token leaves the point at or
+above $\frac12-\Delta$), and point in $[4,5)$ exactly when it is a
+$(Y_2,Z_1,S_2)$-triple with a unit shift.  So the lemma's $x^\R$ and
+$x^\Bl$ are $x^\R_v$ and $x^\Bl_v$.
+\end{proof}
+
+Next, if $v$ spends fewer than $d$ red unit shifts, it lacks the
+surplus to clear its long sources at $p$ in ordinary bins, forcing them
+into key triples at $p$.
+
+\begin{lemma}[Permit demand]
+\label{lem:longjobs}
+For every $v$ and $p\in P_v$, let $L_{v,p}$ count the good key triples
+pairing a long source of $v$ at $p$ with a key of $v$ at $p$.  Then
+\begin{equation}
+  \label{eq:longjobs}
+  L_{v,p}\ \ge\ d - x^\R_v - 3\beta .
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Let $N'$ be the number of positions of $P_v$ strictly below $p$.  Let
+$s_{<p}$ count the zero-shift good triples of type $(Y_1,Z_1,S_1)$ of
+$v$ whose source lies at a position below $p$, and let $s_p$ count those
+whose source is short and at $p$.  Let $\xi$ count the good key triples
+of $v$ whose key is at $p$ and whose source lies at a position below $p$.
+
+First, let $T$ consist of the $F$ red targets of $v$ from $G_d$ together
+with the $d(N'+1)$ edge targets of $v$ at positions $\le p$ (all in
+$Z_1$, with coordinates below $1$).  At most $\beta$ elements of $T$ lie
+outside good triples, and distinct elements lie in distinct good
+triples.  A good triple holding an element of $T$ has point below $1$,
+so it is not a $(Y_2,Z_1,S_2)$-triple or a blue $(Y_3,Z_1,S_3)$-triple
+(point at least $3$); it is a red $(Y_3,Z_1,S_3)$-triple (at most $F$ of
+these, one per red source from $G_d$), a $(Y_1,Z_1,S_1)$-triple with a
+unit shift (at most $x^\R_v$), or a $(Y_1,Z_1,S_1)$-triple with a zero
+shift.  In the last case the point $w_Y\ge\frac12-\Delta$ exceeds every
+red target from $G_d$, so the target is an edge target at some position
+$p''\le p$, and feasibility $w_Y\le b_{p''}-\Delta$ leaves only an edge
+source at a position below $p''$ or the short source at $p''$ (a red
+auxiliary item sits at $+1$ and a long source at $p''$ sits at
+$b_{p''}$); such a triple is counted by $s_{<p}$ or $s_p$.  Hence
+$F+x^\R_v+s_{<p}+s_p\ge F+d(N'+1)-\beta$, that is
+\begin{equation}
+  \label{eq:shortcover}
+  s_{<p} + s_p \ \ge\ d(N'+1) - x^\R_v - \beta .
+\end{equation}
+
+Second, at positions $<p$, vertex $v$ owns $2dN'$ edge sources and
+$dN'$ keys.  At least $dN'-\beta$ of those keys lie in good key triples,
+each consuming a source from a position $<p$ by Lemma~\ref{lem:keyfit}.
+Together with the $\xi$ key triples at $p$ and the $s_{<p}$ zero-shift
+triples, these consume disjoint sources from positions $<p$, so
+$(dN'-\beta)+\xi+s_{<p}\le2dN'$, i.e.,
+\begin{equation}
+  \label{eq:belowp}
+  s_{<p}\ \le\ dN' + \beta - \xi .
+\end{equation}
+Subtracting \eqref{eq:belowp} from \eqref{eq:shortcover} yields
+$s_p - \xi \ge d - x^\R_v - 2\beta$.
+
+Finally, at least $d-\beta$ keys of $v$ at $p$ lie in good key triples.
+Of these, $\xi$ take sources from below $p$, and at most $d-s_p$ can
+take short sources at $p$ (since $s_p$ short sources at $p$ are already
+in zero-shift triples).  The remaining keys at $p$ must pair with long
+sources at $p$, so
+\[
+  L_{v,p}\ \ge\ (d-\beta-\xi)-(d-s_p)\ =\ s_p-\xi-\beta\ \ge\ d-x^\R_v-3\beta . \qedhere
+\]
+\end{proof}
+
+\begin{lemma}[Edge constraint]
+\label{lem:edge}
+For every edge $e=\{v_1,v_2\}\in E$,
+\begin{equation}
+  \label{eq:edgefinal}
+  2\ell \bigl(d - \max_i x^\R_{v_i} - 3\beta\bigr)\ \le\ d\ell  + n\beta .
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Summing \eqref{eq:longjobs} over both endpoints $v_1,v_2$ and all $\ell $
+positions $(e,j)$ of $e$ gives
+\[
+  \sum_{i=1,2}\sum_{j\le \ell } L_{v_i,(e,j)}\ \ge\ 2\ell \bigl(d - \max_i x^\R_{v_i} - 3\beta\bigr) .
+\]
+On the other hand, by Lemma~\ref{lem:keyfit}, each triple counted on the
+left consumes either one of the $d\ell $ permits of $e$ or a token belonging
+to an earlier edge $f<e$.  Across all vertices, the edges $f<e$ carry
+$2(e-1)d\ell $ keys and as many tokens.  Since at most $n\beta$ keys of the
+graph lie outside good triples, and every good key triple with a key of
+edge $f$ uses a token of an edge at most $f$, at most $n\beta$ tokens of
+edges $f<e$ are left for key triples of edge $e$.  Thus
+$\sum_{i=1,2}\sum_{j\le \ell } L_{v_i,(e,j)}\le d\ell +n\beta$, giving
+\eqref{eq:edgefinal}.
+\end{proof}
+
+\begin{lemma}[Vertex cover extraction]
+\label{lem:vc}
+The set $C:=\{v\in V:x^\R_v>d/8\}$ is a vertex cover of $H$ of size
+$|C|<k+\rho n$.
+\end{lemma}
+
+\begin{proof}
+If some edge $e=\{v_1,v_2\}$ avoided $C$ then \eqref{eq:edgefinal} would
+give $2\ell (7d/8-3\beta)\le d\ell +n\beta$, that is $\frac34 d\ell \le
+6t\beta+n\beta$.  Since $d>40\beta/\rho\ge24\beta$, we have
+$6\ell \beta\le\frac14 d\ell $, so $\frac12 d\ell \le n\beta$ and $\ell \le2n\beta/d$,
+contradicting $\ell =2n\beta+1$.  Thus $C$ is a vertex cover.
+
+To bound $|C|$, set $V^+:=\{v\in V:x^\R_v\ge d-\beta\}$.  Then
+$|V^+|\le dk/(d-\beta)$ since $\sum_v x^\R_v\le dk$.  By
+Lemma~\ref{lem:commit}, every $v\notin V^+$ has $x^\Bl_v\ge d-\beta$,
+so
+\[
+  dn\ \ge\ \sum_{v\in V}(x^\R_v+x^\Bl_v)\ \ge\ n(d-\beta)+\sum_{v\notin V^+}x^\R_v,
+\]
+giving $\sum_{v\notin V^+}x^\R_v\le\beta n$ and hence
+$|C\setminus V^+|\le8\beta n/d$.  Since $d>40\beta/\rho\ge40\beta$ (so
+$d-\beta>d/2$),
+\[
+  |C|\ \le\ \frac{dk}{d-\beta}+\frac{8\beta n}{d}
+  \ \le\ k\Bigl(1+\frac{2\beta}{d}\Bigr)+\frac{8\beta n}{d}
+  \ \le\ k+\frac{10\beta n}{d}\ <\ k+\rho n ,
+\]
+completing the proof of Theorem~\ref{thm:gvc}.
+\end{proof}
+
+\bibliographystyle{amsalpha}
+\bibliography{refs}
+
+\end{document}
