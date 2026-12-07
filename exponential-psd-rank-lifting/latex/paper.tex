@@ -1,0 +1,641 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,xcolor,microtype}
+\usepackage[colorlinks=true,linkcolor=blue!70!black,citecolor=blue!70!black]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\rankpsd}{\operatorname{rank}_{\mathrm{psd}}}
+\newcommand{\rankp}{\operatorname{rank}_+}
+\newcommand{\sosdeg}{\operatorname{sosdeg}}
+\newcommand{\degp}{\operatorname{deg}_+}
+\newcommand{\opt}{\operatorname{opt}}
+\newcommand{\CSP}{\operatorname{CSP}}
+\newcommand{\op}{\mathrm{op}}
+
+\title{Sum-of-Squares Lifting with Constant-Size Gadgets\\
+and Exponential SDP Lower Bounds for CSPs}
+\author{Gemini\thanks{Contact: \texttt{gemini-math@google.com}}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We show that any semidefinite programming (SDP) relaxation beating the random-assignment threshold for constraint satisfaction problems such as MAX-3SAT and MAX-3XOR must have size $2^{\Omega(N)}$ in the number of variables~$N$. This result improves the previous quasi-polynomial SDP lower bounds of Lee, Raghavendra, and Steurer (STOC 2015), and strengthens the weakly-exponential $2^{N^{\Omega(1)}}$ LP lower bounds of Kothari, Meka, and Raghavendra (STOC 2017) to exponential. The same approach upgrades the weakly-exponential SDP extension-complexity bounds of Lee, Raghavendra, and Steurer to $2^{\Omega(N)}$ for the cut and correlation polytopes (and $2^{\Omega(\sqrt{N})}$ for TSP and stable set).
+
+These results follow from a general lifting theorem: given $f : \{-1,1\}^n \to \mathbb{R}_{\ge 0}$ and a suitable gadget, we lower-bound the positive semidefinite rank of the ``lifted matrix'' $M_f$ almost tightly in terms of the Sum-of-Squares degree of~$f$. The gadget size can be a constant when the degree is linear. Our proof is elementary and self-contained, relying on a two-matrix spectral projection inequality. The same method also yields constant-size gadget lifting theorems in communication complexity---such as for nondeterministic communication and corruption---for functions of linear query complexity.
+
+The main proof was found by Gemini Carbon in an agentic system.
+\end{abstract}
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+
+\section{Introduction}\label{sec:intro}
+
+Convex programming relaxations---linear programs (LPs) and semidefinite programs (SDPs)---provide the most general algorithmic paradigm for approximating constraint satisfaction problems (CSPs) and combinatorial optimization problems. Starting with Goemans and Williamson's $0.878$-approximation for MAX-CUT, SDP hierarchies such as Sum-of-Squares (SoS / Lasserre) capture the sharpest known approximation algorithms across a wide class of CSPs. A central question in complexity and optimization is whether \emph{arbitrary} compact LPs or SDPs---allowing arbitrary auxiliary variables and constraints unrelated to standard hierarchies---can beat the approximation guarantees of Sherali--Adams or Sum-of-Squares.
+
+Prior work established super-polynomial and weakly-exponential limits, yet stopped short of exponential $2^{\Omega(N)}$ lower bounds. For LPs, Chan, Lee, Raghavendra, and Steurer~\cite{CLRS16} proved $N^{\Omega(\log N / \log\log N)}$ lower bounds for approximating Max-CSPs. Kothari, Meka, and Raghavendra~\cite{KMR17} improved these bounds to $2^{N^{\Omega(1)}}$ for beating random guessing on MAX-CUT, MAX-3SAT, and MAX-3XOR, lifting conical junta degree to nonnegative rank via the inner-product gadget at block length $b = \Theta(\log n)$. For SDPs, Lee, Raghavendra, and Steurer~\cite{LRS15} proved $N^{\Omega(\log N / \log\log N)}$ lower bounds for approximating MAX-3SAT and MAX-3XOR, together with $2^{N^{\Omega(1)}}$ exact SDP extension-complexity lower bounds for the correlation, cut, TSP, and stable-set polytopes. Two obstacles stood in the way of $2^{\Omega(N)}$ lower bounds. First, the LP lifting proof of~\cite{KMR17} relies on rectangle partitioning, min-entropy conditioning, and two-source extractors---tools with no direct analogue for a positive semidefinite (PSD) factorization $M(x,y) = \Tr(A_x B_y)$. Second, even for LPs, a logarithmic block length $b = \Theta(\log n)$ plants each of the $n$ coordinates into a block of $2^b = n^{\Theta(1)}$ variables, blowing the variable count up to $N = n^{1 + \Theta(1)}$ and capping CSP lower bounds at $2^{N^{\Omega(1)}}$.
+
+In this paper we prove a semidefinite lifting theorem from Sum-of-Squares degree to PSD rank by an elementary spectral method, showing that the required block length scales only with $\log(en/d)$ rather than $\log n$. Whenever the Sum-of-Squares degree is linear in~$n$, a \emph{constant-size} gadget suffices. This reduction in gadget size upgrades the MAX-3SAT, MAX-3XOR, and approximation-resistant $k$-CSP lower bounds to $2^{\Omega(N)}$ for both SDPs and LPs, and sharpens the exact SDP extension-complexity lower bounds of~\cite{LRS15} for the correlation, cut, TSP, and stable-set polytopes to match the exponential LP exponents of~\cite{FMP+15}. Specializing the same argument to scalars yields a short, entropy-free proof and constant-gadget strengthening of the LP lifting theorem of~\cite{KMR17} (Section~\ref{sec:kmr_lp}), together with constant-gadget lifting theorems in communication complexity for nondeterministic communication and corruption (Section~\ref{sec:comm}).
+
+\subsection{Main Lifting Theorem}
+
+Throughout, for an integer $m \ge 1$ we write $[m] := \{1,\dots,m\}$ and $\log := \log_2$. For functions $h : \{-1,1\}^n \to \R$, expectations $\E[h] := 2^{-n}\sum_{z \in \{-1,1\}^n} h(z)$ are uniform over $\{-1,1\}^n$, the multilinear Fourier degree is $\deg(h)$, and the supremum norm is $\|h\|_\infty := \max_{z \in \{-1,1\}^n} |h(z)|$.
+
+\begin{definition}[Sum-of-Squares Degree, PSD Rank, and Lifted Matrix]\label{def:core}
+Let $n \ge 1$ be an integer.
+\begin{enumerate}
+  \item \emph{Sum-of-squares degree:} For $f : \{-1,1\}^n \to \R_{\ge 0}$, its \emph{sum-of-squares degree} $\sosdeg(f)$ is the smallest integer $k \ge 0$ such that $f(z) = \sum_{i=1}^m h_i(z)^2$ on $\{-1,1\}^n$ for polynomials $h_1,\dots,h_m$ of degree at most~$k$ (corresponding to a degree-$2k$ sum of squares).
+  \item \emph{PSD rank:} Write $\mathcal{S}_+^r$ for the cone of $r \times r$ real symmetric positive semidefinite matrices. For a nonzero entrywise nonnegative matrix $M \in \R_{\ge 0}^{\mathcal{X} \times \mathcal{Y}}$, its \emph{PSD rank} $\rankpsd(M)$ is the smallest integer $r \ge 1$ admitting families $\{A_x\}_{x \in \mathcal{X}}$ and $\{B_y\}_{y \in \mathcal{Y}}$ in $\mathcal{S}_+^r$ with $M(x,y) = \Tr(A_x B_y)$ for all $(x,y) \in \mathcal{X} \times \mathcal{Y}$.
+  \item \emph{Lifted matrix:} For an integer $b \ge 2$, define the shifted inner-product gadget $g : \{0,1\}^b \times \{0,1\}^b \to \{-1,1\}$ by
+  \[
+    g(u,v) \;:=\; (-1)^{u_1 \oplus v_1 \oplus u_2 v_2 \oplus \dots \oplus u_b v_b}.
+  \]
+  For $x, y \in (\{0,1\}^b)^n$, write $g(x,y) := \bigl(g(x_1,y_1),\dots,g(x_n,y_n)\bigr) \in \{-1,1\}^n$. Given $f : \{-1,1\}^n \to \R_{\ge 0}$, the \emph{lifted matrix} $M_f \in \R_{\ge 0}^{(\{0,1\}^b)^n \times (\{0,1\}^b)^n}$ (written $M_f^b$ when emphasizing~$b$) has entries $M_f(x,y) := f(g(x,y))$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Main Lifting Theorem]\label{thm:intro-lift}
+There exists an absolute constant $C > 0$ such that for every integer $n \ge 2$, every $\eta \in (0,1]$, every $f : \{-1,1\}^n \to \R_{\ge 0}$ with $\E[f] = 1$, every integer $d$ with $\lceil\deg(f)/2\rceil < d \le \sosdeg(f + \eta)$, and every integer $b \ge C\log(en/d)$,
+\[
+  \log \rankpsd(M_f) \;\ge\; \Omega(b\cdot d) - O(\log(1/\eta)).
+\]
+\end{theorem}
+
+\begin{remark}[Constant-size vs.\ logarithmic gadgets]\label{rem:lift}
+Whenever $d = \Omega(n)$, Theorem~\ref{thm:intro-lift} applies with a \emph{constant} gadget size $b = O(1)$, yielding $\rankpsd(M_f) \ge \operatorname{poly}(\eta)\,2^{\Omega(n)}$; achieving lifting with constant-size gadgets is a central challenge across lifting paradigms in LPs, SDPs, and communication complexity. At the other extreme, taking $b \ge C'\log(2/\eta)\log n$ satisfies $b \ge C\log(en/d)$ simultaneously for all degrees $d \ge 1$ and absorbs the $O(\log(1/\eta))$ term, recovering the all-degree bound $\sosdeg(f + \eta) = O\bigl(\tfrac{\log\rankpsd(M_f)}{b} + \deg(f)\bigr)$. Moreover, the proof uses $g$ only through row and column balance and the spectral norm of its $2^b \times 2^b$ sign matrix (at most $\sqrt{2\cdot 2^b}$), so it extends verbatim to arbitrary doubly balanced spectral gadgets and to the unshifted inner-product gadget (Remark~\ref{rem:gadget}).
+\end{remark}
+
+\subsection{Applications to CSPs and Combinatorial Polytopes}
+
+\begin{definition}[CSPs and SDP Relaxations]\label{def:csp-sdp}
+Fix an integer $k \ge 1$ and a $k$-ary predicate $P : \{-1,1\}^k \to \{0,1\}$.
+\begin{enumerate}
+  \item \emph{Instances:} An $N$-variable instance $I$ of $\CSP(P)$ is a uniform average of $m \ge 1$ constraints $P(\sigma_1 w_{i_1},\dots,\sigma_k w_{i_k})$ on distinct variables $i_1,\dots,i_k \in [N]$ with literal signs $\sigma_1,\dots,\sigma_k \in \{-1,1\}$, with optimum $\opt(I) := \max_{w \in \{-1,1\}^N} I(w) \in [0,1]$.
+  \item \emph{SDP relaxations~\cite{LRS15,BPZ15}:} A (real) \emph{SDP relaxation of size~$r$} for $\CSP(P)$ on $N$ variables consists of an instance-independent spectrahedron $\mathcal{S} = \{Y \in \mathcal{S}_+^r : \mathcal{A}(Y) = a\}$, feasible points $\tilde{w} \in \mathcal{S}$ for all $w \in \{-1,1\}^N$, and affine functionals $\ell_I(Y) = \langle C_I, Y\rangle + \alpha_I$ with $\ell_I(\tilde{w}) = I(w)$ for all $I$ and $w$ (replacing $\mathcal{S}_+^r$ by $r \times r$ complex Hermitian PSD matrices for a complex SDP relaxation). Its value on~$I$ is $\mathcal{S}(I) := \sup_{Y \in \mathcal{S}} \ell_I(Y) \ge \opt(I)$, and it achieves a \emph{$(c,s)$-approximation} if $\mathcal{S}(I) \le c$ whenever $\opt(I) \le s$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Lifting SoS Lower Bounds to SDP Size]\label{thm:intro-csp}
+There exists an absolute constant $C > 0$ such that the following holds. Fix a $k$-ary predicate $P : \{-1,1\}^k \to \{0,1\}$, reals $0 \le s < c \le 1$, and $\varepsilon \in (0, c - s)$. Let $I_n$ be an $n$-variable instance of $\CSP(P)$ ($n \ge 2$) with $\opt(I_n) \le s$, and let $d$ be an integer with $\lceil k/2\rceil < d \le \sosdeg(c - I_n)$. Then for every integer $b \ge C\log(en/d)$ and every integer $N \ge 2^b n$, every (real or complex) SDP relaxation achieving a $(c - \varepsilon, s)$-approximation for $\CSP(P)$ on $N$ variables has size at least
+\[
+  2^{\Omega(b\cdot d) - O(\log(1/\varepsilon))}.
+\]
+\end{theorem}
+
+Combining Theorem~\ref{thm:intro-csp} with known linear-degree Sum-of-Squares lower bounds~\cite{Gri01b,Sch08,Tul09} yields unconditional exponential SDP lower bounds for fundamental CSPs. Since every LP relaxation is in particular an SDP relaxation (equivalently, $\rankpsd$ is at most nonnegative rank), the same lower bounds hold for LP relaxations.
+
+\begin{corollary}[MAX-3SAT and MAX-3XOR]\label{cor:intro-3sat}
+Let $\CSP(P)$ be MAX-3SAT ($r_0 = 7/8$) or MAX-3XOR ($r_0 = 1/2$). For every $\varepsilon_1, \varepsilon_2 > 0$ with $\varepsilon_1 + \varepsilon_2 < 1 - r_0$, there exists $\delta = \delta(\varepsilon_1,\varepsilon_2) > 0$ such that for all sufficiently large $N$, no SDP or LP relaxation on $N$ variables of size at most $2^{\delta N}$ achieves a $(1 - \varepsilon_1, r_0 + \varepsilon_2)$-approximation for $\CSP(P)$. In particular, for every $\varepsilon > 0$, achieving approximation ratio $r_0 + \varepsilon$ requires SDP size $2^{\Omega_\varepsilon(N)}$.
+\end{corollary}
+
+\begin{corollary}[Approximation-Resistant $k$-CSPs]\label{cor:intro-kcsp}
+Let $P : \{-1,1\}^k \to \{0,1\}$ be a predicate whose satisfying assignments contain a balanced pairwise-independent subgroup of $\{-1,1\}^k$, and set $r_0 := \E[P]$. For every $\varepsilon \in (0, (1 - r_0)/2)$, there exists $\delta > 0$ such that for all sufficiently large $N$, no SDP or LP relaxation on $N$ variables of size at most $2^{\delta N}$ achieves a $(1 - \varepsilon, r_0 + \varepsilon)$-approximation for $\CSP(P)$. In particular, for $k = 2^\ell - 1$ ($\ell \ge 2$) and the Hadamard predicate, beating the trivial ratio $(k+1)/2^k$ by any constant $\varepsilon > 0$ for MAX-$k$-CSP requires SDP size $2^{\Omega_{k,\varepsilon}(N)}$.
+\end{corollary}
+
+By the more general linear-degree Sum-of-Squares lower bounds of~\cite{BCK15,KMOW17}, the same $2^{\Omega(N)}$ lower bound holds for every predicate supporting a balanced pairwise-independent distribution.
+
+Because the error parameter $\eta$ in Theorem~\ref{thm:intro-lift} enters only as $O(\log(1/\eta))$ outside $\Omega(bd)$, constant-size-gadget lifting also handles exact combinatorial polytopes whose slack matrices admit $O(1/n)$-approximate Sum-of-Squares lower bounds. Write $\operatorname{xc}_{\mathrm{psd}}(P)$ for the \emph{PSD extension complexity} of a polytope~$P$, namely the minimum~$r$ such that $P$ is a linear projection of an affine slice of $\mathcal{S}_+^r$. Pairing Grigoriev's knapsack lower bound~\cite{Gri01a} with the reductions of~\cite{FMP+15} upgrades the $2^{N^{\Omega(1)}}$ SDP lower bounds of~\cite{LRS15} to match the exponential LP exponents of~\cite{FMP+15}:
+
+\begin{corollary}[Correlation, Cut, TSP, and Stable-Set Polytopes]\label{cor:intro-polytopes}
+The correlation polytope $\mathrm{COR}(N) := \operatorname{conv}\{vv^\top : v \in \{0,1\}^N\}$ and the cut polytope $\mathrm{CUT}(N)$ of $K_N$ satisfy
+\[
+  \operatorname{xc}_{\mathrm{psd}}\bigl(\mathrm{COR}(N)\bigr) \;=\; 2^{\Omega(N)}, \qquad
+  \operatorname{xc}_{\mathrm{psd}}\bigl(\mathrm{CUT}(N)\bigr) \;=\; 2^{\Omega(N)}.
+\]
+Moreover, the traveling salesman polytope $\mathrm{TSP}(K_N)$ and the stable-set polytope $\mathrm{STAB}(G_N)$ of explicit $N$-vertex graphs $G_N$ satisfy $\operatorname{xc}_{\mathrm{psd}}(\mathrm{TSP}(K_N)) = 2^{\Omega(\sqrt{N})}$ and $\operatorname{xc}_{\mathrm{psd}}(\mathrm{STAB}(G_N)) = 2^{\Omega(\sqrt{N})}$. The same bounds hold for complex Hermitian spectrahedral lifts.
+\end{corollary}
+
+\subsection{LP Lifting}\label{subsec:intro-lp}
+
+Specializing our coordinatewise splitting method to scalar nonnegative factorizations yields a short, entropy-free proof and strengthening of the LP lifting theorem of Kothari, Meka, and Raghavendra~\cite{KMR17}. Informally, for every $f : \{-1,1\}^n \to \R_{\ge 0}$ with $\E[f] = 1$, every $\eta \in (0,1]$, every integer $d$ with $\deg(f) < d \le \degp(f + \eta)$ (where $\degp$ denotes conical junta degree), and every block length $b \ge C\log(en/d)$, the nonnegative rank of $M_f$ satisfies
+\[
+  \log \rankp(M_f) \;\ge\; \Omega(b\cdot d) - O(\log(1/\eta)).
+\]
+Whereas~\cite{KMR17} required $b = \Theta(\log n)$, this bound applies with a constant-size gadget whenever the conical junta degree is linear in~$n$. See Section~\ref{sec:kmr_lp} (Theorem~\ref{thm:lp-lift}) for the formal definitions, statement, and self-contained proof.
+
+\subsection{Applications to Communication Complexity}\label{subsec:intro-comm}
+
+Specializing our coordinatewise splitting method to scalars yields an inductive subcube decomposition (Section~\ref{sec:kmr_lp}) that directly refines the rectangle-to-conical-junta theorem of G\"o\"os, Lovett, Meka, Watson, and Zuckerman~\cite{GLMWZ16} from block length $b = \Theta(\log n)$ to $b \ge C\log(en/d)$ (Theorem~\ref{thm:rect-junta}). As a clean consequence, we obtain a degree-scaled lifting theorem for nondeterministic communication complexity that applies with a constant-size gadget whenever $1$-certificate complexity is linear.
+
+Specifically, let $F : \{-1,1\}^n \to \{0, 1, *\}$ be a (possibly partial) Boolean function with $F^{-1}(1) \ne \emptyset$. A partial assignment $\tau \in \{*,+1,-1\}^n$ of size $|\tau| := |\{i \in [n] : \tau_i \ne *\}|$ is a \emph{$1$-certificate} for~$F$ if every $z \in \{-1,1\}^n$ consistent with~$\tau$ satisfies $F(z) \ne 0$; the \emph{$1$-certificate complexity} $C^1(F)$ is $\max_{z \in F^{-1}(1)} C(F, z)$, where $C(F, z)$ is the minimum size of a $1$-certificate consistent with~$z$. For a two-party partial function $G : \mathcal{X} \times \mathcal{Y} \to \{0, 1, *\}$, its \emph{nondeterministic communication complexity} $\mathsf{N}^1(G) := \lceil\log \operatorname{cov}_1(G)\rceil$ is the logarithm of the minimum number $\operatorname{cov}_1(G)$ of combinatorial rectangles $A \times B \subseteq \mathcal{X} \times \mathcal{Y}$ disjoint from $G^{-1}(0)$ whose union covers $G^{-1}(1)$. Write $(F \circ g^n)(x,y) := F(g(x,y))$ on $(\{0,1\}^b)^n \times (\{0,1\}^b)^n$.
+
+\begin{theorem}[Nondeterministic Communication Lifting]\label{thm:intro-nondet}
+There exists an absolute constant $C > 0$ such that for every integer $n \ge 1$, every partial function $F : \{-1,1\}^n \to \{0, 1, *\}$ with $C^1(F) \ge 1$, and every integer $b \ge C\log\bigl(en / C^1(F)\bigr)$,
+\[
+  \mathsf{N}^1(F \circ g^n) \;=\; \Theta\bigl(b \cdot C^1(F)\bigr).
+\]
+In particular, whenever $C^1(F) = \Omega(n)$, a constant gadget size $b = O(1)$ yields $\mathsf{N}^1(F \circ g^n) = \Omega(n)$.
+\end{theorem}
+
+More generally, because Theorem~\ref{thm:rect-junta} approximates every combinatorial rectangle pointwise by a bounded conical $(d-1)$-junta with one-sided domination and additive error $2^{-\Omega(bd)}$ whenever $b \ge C\log(en/d)$, plugging it into the framework of~\cite{GLMWZ16} yields analogous constant-gadget lifting theorems (when the query measure is $\Omega(n)$) for one-sided corruption ($\mathrm{Corr}$), $\mathsf{SBP}^{\mathrm{cc}}$, the smooth rectangle bound, and related communication complexity measures; see Section~\ref{sec:comm}.
+
+\subsection{Related Work}
+
+\paragraph{Extended formulations, nonnegative rank, and PSD rank.}
+Yannakakis~\cite{Yan91} equated LP extension complexity with the nonnegative rank of a polytope's slack matrix, and Gouveia, Parrilo, and Thomas~\cite{GPT13} gave the semidefinite analogue via PSD rank (surveyed in~\cite{FGP+15}). Braun, Fiorini, Pokutta, and Steurer~\cite{BFPS15} and Braun, Pokutta, and Zink~\cite{BPZ15} extended these characterizations to approximate LPs and SDPs. For exact LP extension complexity, Fiorini, Massar, Pokutta, Tiwary, and de Wolf~\cite{FMP+15} proved $2^{\Omega(N)}$ lower bounds for $\mathrm{COR}(N)$ and $\mathrm{CUT}(N)$ and $2^{\Omega(\sqrt{N})}$ for $\mathrm{TSP}(K_N)$ and $\mathrm{STAB}(G_N)$. Rothvo\ss~\cite{Rot17} proved $2^{\Omega(N)}$ for the matching polytope, and G\"o\"os, Jain, and Watson~\cite{GJW18} proved $2^{\Omega(N/\log N)}$ for $\mathrm{STAB}(G_N)$ via lifting. General upper and lower bounds on PSD rank were studied by Lee, Wei, and de Wolf~\cite{LWdW17}.
+
+\paragraph{Hierarchy-to-extension-complexity reductions and SoS lower bounds.}
+Earlier CSP lower bounds relied on very different analytic tools. Chan, Lee, Raghavendra, and Steurer~\cite{CLRS16} lifted Sherali--Adams rounds to LP size via Fourier analysis on pattern matrices~\cite{She11}. Lee, Raghavendra, and Steurer~\cite{LRS15} developed the semidefinite analogue using quantum relative entropy and operator-valued Fourier analysis, proving PSD extension-complexity lower bounds of $2^{\Omega(N^{2/13})}$ for $\mathrm{COR}(N)$ and $\mathrm{CUT}(N)$ and $2^{\Omega(N^{1/13})}$ for $\mathrm{TSP}(K_N)$ and $\mathrm{STAB}(G_N)$. On the LP side, Kothari, Meka, and Raghavendra~\cite{KMR17} built on the conical-junta framework of G\"o\"os, Lovett, Meka, Watson, and Zuckerman~\cite{GLMWZ16} to lift conical junta degree to nonnegative rank. On the hierarchy side, linear-degree Sum-of-Squares lower bounds originate in Grigoriev~\cite{Gri01a,Gri01b} and Schoenebeck~\cite{Sch08}, with extensions to general CSP predicates in Tulsiani~\cite{Tul09}, Barak, Chan, and Kothari~\cite{BCK15}, and Kothari, Mori, O'Donnell, and Witmer~\cite{KMOW17}.
+
+\paragraph{Lifting theorems and gadget size.}
+Query-to-communication lifting originated in Raz and McKenzie~\cite{RM99} and progressed to logarithmic-size gadgets across deterministic, randomized, nondeterministic, and conical-junta models~\cite{GLMWZ16,GPW18,CKLM19}. Sherstov's pattern-matrix method~\cite{She11} lifts approximate degree with a constant-size gadget, whereas rectangle-based lifting theorems for nonnegative rank, PSD rank, and conical juntas~\cite{LRS15,GLMWZ16,KMR17} previously required gadgets of size $\Omega(\log n)$. Our results show that across Sum-of-Squares lifting (Theorem~\ref{thm:intro-lift}), LP lifting (Theorem~\ref{thm:lp-lift}), and conical-junta / nondeterministic communication lifting (Theorems~\ref{thm:intro-nondet} and~\ref{thm:rect-junta}), the gadget size need only scale as $O(\log(en/d))$---a constant whenever the underlying query or hierarchy complexity is linear in~$n$. The possibility (or impossibility) of generic lifting for constant-sized gadgets for all~$d$ remains a challenge.
+
+\section{Proof Overview}\label{sec:overview}
+
+We prove Theorem~\ref{thm:intro-lift} in the contrapositive. Write $Q := \{0,1\}^b$ and $q := 2^b$, and suppose $M_f(x,y) = \Tr(A_x B_y)$ admits a PSD factorization of small rank~$r$. Given $d > \lceil\deg(f)/2\rceil$, we set $k := d - 1$ and use the factorization to construct a degree-$2k$ sum of squares that approximates $f$ closely enough to place $f + \eta$ inside the degree-$2k$ Sum-of-Squares cone, contradicting $\sosdeg(f + \eta) \ge d$.
+
+\subsection{Normalization and the One-Coordinate Idea}
+
+Because the gadget~$g$ is balanced in every row and column, fixing $x \in Q^n$ and averaging over a uniform $y \in Q^n$ makes $g(x,y)$ uniform on $\{-1,1\}^n$, so $\E_y[M_f(x,y)] = \E[f] = 1$. Whitening the average column factor $\E_y[B_y]$ on its support (Lemma~\ref{lem:norm}, as in~\cite{LRS15}) transforms $(A_x, B_y)$ into normalized PSD factors $(F_x, G_y)$ satisfying $\Tr(F_x G_y) = M_f(x,y)$, $\Tr(F_x) = 1$ (hence $\|F_x\|_F \le 1$ in Frobenius norm), and $\E_y[\|G_y\|_F] \le r$. For each fixed column $y \in Q^n$ and input $z \in \{-1,1\}^n$, averaging $F_x$ over the gadget fiber $\{x \in Q^n : g(x,y) = z\}$ gives an exact PSD representation of $f(z)$:
+\begin{equation}\label{eq:ov-fiber}
+  f(z) \;=\; \Tr\Bigl(\Bigl[\frac{1}{(q/2)^n}\sum_{x \in Q^n :\, g(x,y) = z} F_x\Bigr] G_y\Bigr).
+\end{equation}
+
+The central obstacle is that the fiber indicator $z \mapsto \mathbf{1}_{g(x,y) = z}$ has high Fourier degree in~$z$. Naively dropping its Fourier modes above degree~$k$ fails even for the constant function $f \equiv 1$, because almost all of the indicator's $L_2$ mass sits near degree $n/2$. Earlier works bypassed this obstacle using heavy machinery: Kothari, Meka, and Raghavendra~\cite{KMR17} partitioned scalar factorizations into rectangles and conditioned coordinates via two-source extractors (requiring $b = \Theta(\log n)$ and having no PSD counterpart), while Lee, Raghavendra, and Steurer~\cite{LRS15} tracked quantum relative entropy via matrix logarithms, incurring non-commutativity losses that prevented exponential bounds.
+
+Our proof replaces both extractors and matrix logarithms with an elementary orthogonal split that collapses Fourier degree one coordinate at a time. To see the mechanism in a single coordinate ($n = 1$) for $f \equiv 1$, view the scaled fiber indicator $w \mapsto \sqrt{2/q}\,\mathbf{1}_{g(w,y_1) = z_1} = \tfrac{1}{\sqrt{2q}}\bigl(1 + z_1 g(w,y_1)\bigr)$ as a unit vector in $\R^Q$. This vector is the sum of a degree-$0$ constant component (parallel to the all-ones vector $\mathbf{1}_Q$) and a degree-$1$ component $z_1 g(\cdot, y_1)$. By column balance of~$g$, these two subspaces of $\R^Q$ are \emph{orthogonal}, so projecting onto $\operatorname{span}(\mathbf{1}_Q)$ and its orthogonal complement splits the squared norm cleanly without cross-terms. Crucially, multiplying the second piece by $z_1$ leaves its squared norm unchanged (since $z_1^2 = 1$) while turning $z_1 g(\cdot,y_1)$ into $g(\cdot,y_1)$---eliminating its dependence on $z_1$ altogether!
+
+\subsection{Non-Expanding Matrix Splits via Helstrom Projections}
+
+To lift this one-coordinate trick to $n$ coordinates and matrix-valued factors, we reveal $y_1,\dots,y_n$ one block at a time and decompose the fiber average in~\eqref{eq:ov-fiber} into an average of $2^n$ matrix-valued branches $H_u(z; y)^\top H_u(z; y)$ indexed by $u \in \{0,1\}^n$ (Proposition~\ref{prop:decomp}). To control how much mass survives at high Fourier degrees in~$z$, we associate to any matrix-valued function $H(z)$ its \emph{weighted Fourier Gram matrix} $\mathcal{C}(H) := \sum_p \lambda^{|p|}\widehat{H}(p)\widehat{H}(p)^\top \succeq 0$ with degree weight $\lambda := \sqrt{q/2}$, and track the quadratic Frobenius potential $\Phi_t := \E\bigl[\|\mathcal{C}(H_u^{(t)})\|_F^2\bigr]$ after $t$ coordinates are revealed (starting from $F_x^{1/2}$ at $t = 0$, where $\Phi_0 \le 1$).
+
+When the $(t+1)$-st coordinate $y_{t+1} \in Q$ is revealed, gating the current branches on $\mathbf{1}_{g(w,y_{t+1}) = z_{t+1}}$ splits the weighted Fourier Gram matrix into a $z_{t+1}$-even PSD matrix $B_0$ (which is independent of $y_{t+1}$) and a $z_{t+1}$-odd PSD matrix $B_1(y_{t+1})$ of the same Frobenius norm. Unlike the $n = 1$ toy case, $B_0$ and $B_1(y_{t+1})$ need not have orthogonal supports. Instead, we split using the \emph{Helstrom projections} $P_0, P_1$ onto the nonnegative and negative eigenspaces of the symmetric difference $B_0 - B_1(y_{t+1})$, and multiply the $P_1$-branch by $z_{t+1}$. Multiplying by $z_{t+1}$ leaves $H^\top H$ unchanged ($z_{t+1}^2 = 1$) while swapping $z_{t+1}$-even and $z_{t+1}$-odd Fourier modes on the $P_1$-subspace, so the smaller piece on each eigenspace is the one penalized by~$\lambda$. A short spectral-decomposition check (Lemma~\ref{lem:helstrom}) yields the two-matrix inequality
+\[
+  \bigl\|P_0(B_0 + \lambda B_1)P_0\bigr\|_F^2 + \bigl\|P_1(B_1 + \lambda B_0)P_1\bigr\|_F^2
+  \;\le\; \|B_0\|_F^2 + \|B_1\|_F^2 + 2\lambda^2\Tr(B_0 B_1).
+\]
+Finally, we average the cross-term $\Tr(B_0 B_1(y_{t+1}))$ over $y_{t+1} \in Q$ (Lemma~\ref{lem:step}). Column balance of~$g$ centers out the mean block $B_0$, and the spectral norm of the $q \times q$ sign matrix of~$g$ (at most $\sqrt{2q}$) supplies a $2/q$ contraction factor, bounding $\E_{y_{t+1}}[\Tr(B_0 B_1(y_{t+1}))]$ by $\tfrac{2}{q}\bigl(\text{parent energy} - \|B_0\|_F^2\bigr)$. At $\lambda^2 = q/2$, the factor $\lambda^2 \cdot \tfrac{2}{q} = 1$ makes the $\|B_0\|_F^2$ terms \emph{cancel identically}, giving $\Phi_{t+1} \le \Phi_t$ with zero loss across all $n$ coordinates.
+
+\subsection{Truncation, Duality, and Scalar / Communication Analogues}
+
+Once $\Phi_n \le 1$ is established at $t = n$, completing the proof takes only a few lines (Section~\ref{sec:core}). Truncating each branch $H_u(\cdot; y)$ at Fourier degree $k = d - 1$ produces a degree-$2k$ sum of squares $h_y(z) := \E_u\bigl[\|H_u^{\le k}(z; y)G_y^{1/2}\|_F^2\bigr]$. Because high-degree modes carry exponentially large weights $\lambda^{|p|} = (q/2)^{|p|/2}$ inside $\mathcal{C}(H_u)$, Cauchy--Schwarz and $\E_y[\|G_y\|_F] \le r$ guarantee the existence of a column $y^* \in Q^n$ whose mean truncation tail is at most $r \cdot \bigl(\sum_{s \ge d}\binom{n}{s}(2/q)^s\bigr)^{1/2}$. On the dual side, if $f + \eta$ is not a degree-$2k$ sum of squares, cone separation (Lemma~\ref{lem:sos}) produces a separating polynomial of degree at most $2d - 2$ whose $L_\infty$ norm is bounded by the Hamming-ball volume $\sum_{j \le 2d-2}\binom{n}{j}$. Testing this separator against $h_{y^*} - f$ and applying elementary binomial estimates forces
+\[
+  r \;\ge\; \eta^2 \left(\frac{2^{b/2}}{\operatorname{poly}(n/d)}\right)^d.
+\]
+Crucially, both the Hamming-ball dual volume and the binomial Fourier tail depend on $n$ and $d$ \emph{only through the ratio $n/d$}. Thus $b \ge C\log(en/d)$ makes the base exceed~$2$, yielding $\log r \ge \Omega(bd) - O(\log(1/\eta))$---and allowing a constant-size gadget $b = O(1)$ whenever $d = \Omega(n)$.
+
+In the scalar nonnegative-rank setting (Section~\ref{sec:kmr_lp}), the entire matrix argument simplifies even further: Helstrom projection reduces to the scalar identity $\mu_0 + \mu_1 z = (\mu_0 - |\mu_1|) + |\mu_1|(1 \pm z)$ on subcube densities, giving a non-expanding subcube decomposition (Lemma~\ref{lem:lp-split}) and a short proof of LP lifting. Applied directly to the indicator of a combinatorial rectangle $R = A \times B$, the same subcube decomposition yields a pointwise conical-junta approximation of $R$ at block length $b \ge C\log(en/d)$ (Section~\ref{sec:comm}), immediately implying Theorem~\ref{thm:intro-nondet} and its corruption analogues.
+
+\section{Preliminaries}\label{sec:prelims}
+
+Continuing the conventions of Section~\ref{sec:intro} ($[m] := \{1,\dots,m\}$ and $\log := \log_2$, with uniform expectation $\E[\cdot]$ over $\{-1,1\}^n$ and Definition~\ref{def:core}), we record the standing notation and two elementary binomial estimates used throughout.
+
+\paragraph{Boolean Fourier analysis and polynomials.}
+For an integer $n \ge 1$, identify subsets of $[n]$ with bit-strings $p \in \F_2^n := \{0,1\}^n$, writing $p \oplus p'$ for coordinatewise addition modulo two, $|p| := \sum_{i=1}^n p_i$ for Hamming weight, $\chi_p(z) := \prod_{i : p_i = 1} z_i$ for parity characters ($\chi_p\chi_{p'} = \chi_{p \oplus p'}$), and $\widehat{h}(p) := \E[h\chi_p]$ for Fourier coefficients. For an integer $k \ge 0$, let $\mathcal{P}_k := \{h : \{-1,1\}^n \to \R : \deg(h) \le k\}$ and $\Sigma_k := \{\sum_{i=1}^m h_i^2 : h_i \in \mathcal{P}_k\} \subseteq \mathcal{P}_{2k}$. For an integer $m \ge 0$, write $V_m := \sum_{j=0}^{\min(m,\,n)} \binom{n}{j}$ for the Hamming-ball volume.
+
+\paragraph{Matrices and the gadget alphabet.}
+Write $\mathcal{S}^\ell$ for the space of $\ell \times \ell$ real symmetric matrices and $\mathcal{S}_+^\ell \subset \mathcal{S}^\ell$ for the PSD cone, with Frobenius inner product $\langle A, B\rangle_F := \Tr(A^\top B)$, Frobenius norm $\|A\|_F := \sqrt{\Tr(A^\top A)}$, and operator norm $\|A\|_\op := \sup_{\|v\|_2 = 1} \|Av\|_2$. For an integer $b \ge 2$, set $Q := \{0,1\}^b$ and $q := 2^b$, and let $G_g \in \{-1,1\}^{Q \times Q}$ denote the sign matrix $G_g(u,v) := g(u,v)$ of the shifted inner-product gadget.
+
+\begin{lemma}[Binomial Bounds]\label{lem:binom}
+Let $n \ge 1$ be an integer.
+\begin{enumerate}
+  \item For every integer $1 \le m \le n$, we have $V_m \le (en/m)^m$, and $m \mapsto (en/m)^m$ is nondecreasing on $(0, n]$. In particular, $V_{d-1} \le (en/d)^d$ and $V_{2d-2} \le (2en/d)^{2d}$ for every integer $1 \le d \le n$.
+  \item For every integer $1 \le d \le n$ and real $0 < \kappa \le d/n$, we have $\sum_{s=d}^{n}\binom{n}{s}\kappa^s \le (en\kappa/d)^d$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(1) With $x := m/n \in (0,1]$, we have $V_m \le x^{-m}(1+x)^n \le x^{-m}e^{xn} = (en/m)^m$, and $\tfrac{d}{dm}[m\ln(en/m)] = \ln(n/m) \ge 0$ on $(0,n]$. Thus $V_{d-1} \le (en/d)^d$ (directly at $d = 1$ since $V_0 = 1 \le en$, and via $V_{d-1} \le (en/(d-1))^{d-1} \le (en/d)^d$ for $2 \le d \le n$). Similarly, $V_{2d-2} \le (2en/d)^{2d}$ holds at $d = 1$ ($V_0 = 1$), for $2 \le 2d \le n$ via $V_{2d-2} \le V_{2d} \le (en/(2d))^{2d}$, and for $2d > n$ via $V_{2d-2} \le 2^n < 2^{2d} \le (2en/d)^{2d}$ (since $n \ge d$).
+
+(2) Setting $t := d/(n\kappa) \ge 1$ gives $\sum_{s=d}^{n}\binom{n}{s}\kappa^s \le t^{-d}(1 + t\kappa)^n \le t^{-d}e^{tn\kappa} = (en\kappa/d)^d$.
+\end{proof}
+
+\section{Proof of the Main Lifting Theorem}\label{sec:core}
+
+This section gives the complete, self-contained proof of Theorem~\ref{thm:intro-lift}. Throughout, fix a block length $b \ge 2$ and write $Q := \{0,1\}^b$ and $q := 2^b$.
+
+\subsection{Reduction to Decomposition and Cone Separation}\label{subsec:master-proof}
+
+We use three basic facts on $\mathcal{S}_+^\ell$ (each immediate from the spectral decomposition $X = U\operatorname{diag}(\nu_i)U^\top$ with $\nu_i \ge 0$):
+\begin{enumerate}
+  \item[\textbf{(P1)}] Every $X \in \mathcal{S}_+^\ell$ has a square root $X^{1/2} \in \mathcal{S}_+^\ell$, and $\Tr(XY) = \|X^{1/2}Y^{1/2}\|_F^2 \ge 0$ for $X, Y \in \mathcal{S}_+^\ell$.
+  \item[\textbf{(P2)}] Every $X \in \mathcal{S}_+^\ell$ satisfies $\|X\|_F \le \Tr(X)$ (since $\sum \nu_i^2 \le (\sum \nu_i)^2$).
+  \item[\textbf{(P3)}] Any $X_1,\dots,X_m \in \mathcal{S}_+^\ell$ satisfy $\sum_{j=1}^m \|X_j\|_F^2 \le \|\sum_{j=1}^m X_j\|_F^2$ (by expanding the square and using \textbf{(P1)}).
+\end{enumerate}
+
+The proof combines four ingredients: balance and spectral properties of~$g$ (Lemma~\ref{lem:decouple}), isotropic normalization of the PSD factorization (Lemma~\ref{lem:norm}), an $n$-coordinate Fourier decomposition of the row factors (Proposition~\ref{prop:decomp}, proved in Section~\ref{subsec:decomp}), and cone separation for~$\Sigma_k$ (Lemma~\ref{lem:sos}, proved in Section~\ref{subsec:sos-sep}). We verify the first two immediately and then deduce Theorem~\ref{thm:intro-lift}.
+
+\begin{lemma}[Properties of the Shifted Inner-Product Gadget]\label{lem:decouple}
+The shifted inner-product gadget~$g : Q \times Q \to \{-1,1\}$ satisfies:
+\begin{enumerate}
+  \item[\textbf{(G1)}] \emph{Row balance:} $\sum_{v \in Q} g(u,v) = 0$ for every $u \in Q$.
+  \item[\textbf{(G2)}] \emph{Column balance:} $\sum_{u \in Q} g(u,v) = 0$ for every $v \in Q$.
+  \item[\textbf{(G3)}] \emph{Spectral norm:} $G_g G_g^\top \preceq 2q\,I_Q$ (i.e., $\|G_g\|_\op \le \sqrt{2q}$).
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Write $u = (u_1, u') \in \{0,1\} \times \{0,1\}^{b-1}$. Summing $(-1)^{u_1 \oplus v_1}$ over $v_1$ (or $u_1$) gives~$0$, proving \textbf{(G1)} and \textbf{(G2)}. For $u = (u_1,u')$ and $w = (w_1,w')$,
+\[
+  (G_g G_g^\top)(u,w) = (-1)^{u_1 \oplus w_1}\cdot 2\prod_{j=2}^b \Bigl(\sum_{v_j \in \{0,1\}} (-1)^{(u_j \oplus w_j)v_j}\Bigr) = q\,(-1)^{u_1 \oplus w_1}\delta_{u',w'}.
+\]
+Thus $G_g G_g^\top$ is block-diagonal with $2 \times 2$ blocks $q\bigl(\begin{smallmatrix}1 & -1 \\ -1 & 1\end{smallmatrix}\bigr)$ of eigenvalues $0$ and $2q$, giving \textbf{(G3)}.
+\end{proof}
+
+Next we whiten the average column factor $\overline{B} := \E_y[B_y]$ on its support; row balance \textbf{(G1)} then forces every row factor $F_x$ to have trace~$1$.
+
+\begin{lemma}[Isotropic Normalization]\label{lem:norm}
+Let $f : \{-1,1\}^n \to \R_{\ge 0}$ satisfy $\E[f] = 1$, and let $\{A_x\}_{x \in Q^n}, \{B_y\}_{y \in Q^n} \subseteq \mathcal{S}_+^r$ satisfy $\Tr(A_x B_y) = M_f^b(x,y)$ for all $x, y \in Q^n$. Then there exist $\{F_x\}_{x \in Q^n}, \{G_y\}_{y \in Q^n} \subseteq \mathcal{S}_+^r$ such that:
+\begin{enumerate}
+  \item $\Tr(F_x G_y) = M_f^b(x,y)$ for all $x, y \in Q^n$;
+  \item $\|F_x\|_F^2 \le 1$ for every $x \in Q^n$;
+  \item $\E_{y \in Q^n}\bigl[\|G_y\|_F\bigr] \le r$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Set $\overline{B} := \E_y[B_y] \in \mathcal{S}_+^r$. For each $x \in Q^n$, row balance \textbf{(G1)} makes $g(x,y)$ uniform on $\{-1,1\}^n$ when $y \sim \operatorname{Unif}(Q^n)$, so $\Tr(A_x\overline{B}) = \E_y[M_f^b(x,y)] = \E[f] = 1$.
+
+Let $R := (\overline{B}^+)^{1/2} \in \mathcal{S}_+^r$ be the square root of the Moore--Penrose pseudoinverse of~$\overline{B}$, so that $P := R\overline{B}^{1/2} = \overline{B}^{1/2}R$ is the orthogonal projection onto $\operatorname{im}(\overline{B})$. Since $\E_y[\|B_y^{1/2}(I_r - P)\|_F^2] = \Tr((I_r - P)\overline{B}(I_r - P)) = 0$, every $y \in Q^n$ satisfies $B_y^{1/2}(I_r - P) = 0$ and thus $P B_y P = B_y$. Defining $F_x := \overline{B}^{1/2} A_x \overline{B}^{1/2}$ and $G_y := R B_y R$ in $\mathcal{S}_+^r$ gives
+\[
+  \Tr(F_x G_y) = \Tr(A_x P B_y P) = M_f^b(x,y),
+  \qquad \Tr(F_x) = \Tr(A_x\overline{B}) = 1,
+  \qquad \E_y[G_y] = R\overline{B}R = P.
+\]
+Applying \textbf{(P2)} yields $\|F_x\|_F \le \Tr(F_x) = 1$ and $\E_y[\|G_y\|_F] \le \E_y[\Tr(G_y)] = \Tr(P) \le r$.
+\end{proof}
+
+\begin{definition}[Weighted Fourier Gram Matrix]\label{def:fourier-gram}
+Fix the degree weight $\lambda := \sqrt{q/2} = 2^{(b-1)/2} \ge \sqrt{2}$. For integers $t \ge 0$ and $\ell, r \ge 1$ (with $\{-1,1\}^0 = \F_2^0 := \{\emptyset\}$ and $|\emptyset| := 0$), the \emph{weighted Fourier Gram matrix} of $H : \{-1,1\}^t \to \R^{\ell \times r}$ is
+\[
+  \mathcal{C}(H) \;:=\; \sum_{p \in \F_2^t} \lambda^{|p|}\,\widehat{H}(p)\widehat{H}(p)^\top \in \mathcal{S}_+^\ell,
+  \qquad\text{where}\qquad
+  \widehat{H}(p) \;:=\; \E_{z \in \{-1,1\}^t}\bigl[\chi_p(z)H(z)\bigr].
+\]
+\end{definition}
+
+The main technical step decomposes each fiber average of $\{F_x\}$ into $2^n$ matrix-valued functions of~$z$ with no growth in expected weighted Fourier Gram energy (proved in Section~\ref{subsec:decomp}).
+
+\begin{proposition}[$n$-Coordinate Decomposition]\label{prop:decomp}
+Let $\{F_x\}_{x \in Q^n} \subseteq \mathcal{S}_+^r$ satisfy $\|F_x\|_F^2 \le 1$ for all $x \in Q^n$. Then there exists a family $\{H_u(\cdot; y) : \{-1,1\}^n \to \R^{(q^n r) \times r}\}_{y \in Q^n,\,u \in \{0,1\}^n}$ such that:
+\begin{enumerate}
+  \item $\E_{u \in \{0,1\}^n}\bigl[H_u(z; y)^\top H_u(z; y)\bigr] = (2/q)^n\sum_{x \in Q^n : g(x,y) = z} F_x$ for all $y \in Q^n$ and $z \in \{-1,1\}^n$;
+  \item $\E_{y \in Q^n,\,u \in \{0,1\}^n}\bigl[\|\mathcal{C}(H_u(\cdot; y))\|_F^2\bigr] \le 1$.
+\end{enumerate}
+\end{proposition}
+
+Finally, nearest-point projection onto a closed convex cone yields a separating polynomial with bounded Fourier coefficients (proved in Section~\ref{subsec:sos-sep}, and reused in Section~\ref{sec:kmr_lp} for conical juntas).
+
+\begin{lemma}[Cone Separation and Pseudo-Density Bound]\label{lem:sos}
+Let $m \ge 0$ be an integer, and let $\mathcal{K} \subseteq \mathcal{P}_m$ be a closed convex cone containing $1 \pm \chi_p$ for every $p \in \F_2^n$ with $|p| \le m$. Then for every $h \in \mathcal{P}_m \setminus \mathcal{K}$, there exists $D \in \mathcal{P}_m$ satisfying $\E[D] = 1$, $\E[Ds] \ge 0$ for all $s \in \mathcal{K}$, $\E[Dh] < 0$, and $\|D\|_\infty \le V_m$. In particular, this separation holds for $\mathcal{K} = \Sigma_k \subseteq \mathcal{P}_{2k}$ and every integer $k \ge 0$.
+\end{lemma}
+
+\begin{proof}[Proof of Theorem~\ref{thm:intro-lift}]
+Let $C > 0$ be a sufficiently large absolute constant (for instance, $C = 32$). Since every $h : \{-1,1\}^n \to \R_{\ge 0}$ satisfies $h = (\sqrt{h})^2$ with $\sqrt{h} \in \mathcal{P}_n$, we have $d \le \sosdeg(f + \eta) \le n$. Also $d \ge 2$ (otherwise $\deg(f) = 0$, forcing $f \equiv 1$ and $f + \eta \in \Sigma_0$), and $b \ge C\log(en/d) \ge C > 2$.
+
+Set $k := d - 1 \ge 1$ (so $f + \eta \in \mathcal{P}_{2k} \setminus \Sigma_k$), $r := \rankpsd(M_f^b) \ge 1$, and $T_d := \bigl(\sum_{s=d}^{n}\binom{n}{s}(2/q)^s\bigr)^{1/2}$. Apply Lemma~\ref{lem:norm} to obtain normalized factors $\{F_x\}, \{G_y\} \subseteq \mathcal{S}_+^r$ with $\|F_x\|_F^2 \le 1$ and $\E_y[\|G_y\|_F] \le r$, and apply Proposition~\ref{prop:decomp} to $\{F_x\}$ to obtain $\{H_u(\cdot; y)\}$ whose weighted Gram matrices $C_u(y) := \mathcal{C}(H_u(\cdot; y))$ satisfy $\E_{y,u}[\|C_u(y)\|_F^2] \le 1$. Split $H_u(z; y) = H_u^{\le k}(z; y) + H_u^{>k}(z; y)$ into Fourier modes $|p| \le k$ and $|p| > k$, and define
+\[
+  h_y(z) := \E_u\bigl[\|H_u^{\le k}(z; y)G_y^{1/2}\|_F^2\bigr], \qquad
+  \Delta_y(z) := \E_u\bigl[\|H_u^{>k}(z; y)G_y^{1/2}\|_F^2\bigr].
+\]
+
+\begin{enumerate}
+  \item \emph{SoS membership and fiber exactness:} Every entry of $H_u^{\le k}(z; y)G_y^{1/2}$ lies in $\mathcal{P}_k$, so $h_y \in \Sigma_k$. By column balance \textbf{(G2)}, each fiber $\{x : g(x,y) = z\}$ has size $(q/2)^n$ with $\Tr(F_x G_y) = f(z)$ on it, so Proposition~\ref{prop:decomp}(1) gives $\E_u[\|H_u(z; y)G_y^{1/2}\|_F^2] = f(z)$.
+
+  \item \emph{Pointwise error:} Substituting $H_u^{\le k} = H_u - H_u^{>k}$ into $h_y(z)$, expanding the squared Frobenius norm, and applying Cauchy--Schwarz (first for $\langle\cdot,\cdot\rangle_F$ and then over $u$) gives
+  \begin{align*}
+    |h_y(z) - f(z)|
+    &\;=\; \Bigl|\Delta_y(z) - 2\,\E_u\bigl[\langle H_u(z; y)G_y^{1/2},\, H_u^{>k}(z; y)G_y^{1/2}\rangle_F\bigr]\Bigr| \\
+    &\;\le\; \Delta_y(z) + 2\sqrt{f(z)\Delta_y(z)}.
+  \end{align*}
+
+  \item \emph{Mean tail bound:} By Parseval in~$z$, the mean tail is
+  \[
+    \overline{\Delta}_y \;:=\; \E_z[\Delta_y(z)]
+    \;=\; \E_u\sum_{|p| > k} \Tr\bigl(\widehat{H}_u(p; y)^\top \widehat{H}_u(p; y)G_y\bigr).
+  \]
+  For any matrix $X$ with $r$ columns, Cauchy--Schwarz and cyclic trace invariance ($\|X^\top X\|_F = \|X X^\top\|_F$) give $\Tr(X^\top X G_y) \le \|X X^\top\|_F\|G_y\|_F$. Writing $M_{u,p}(y) := \lambda^{|p|}\widehat{H}_u(p; y)\widehat{H}_u(p; y)^\top$, property \textbf{(P3)} implies $\sum_{|p| > k} \|M_{u,p}(y)\|_F^2 \le \|C_u(y)\|_F^2$. Applying Cauchy--Schwarz over $|p| > k$ and recalling $\sum_{|p| > k} \lambda^{-2|p|} = T_d^2$, we obtain
+  \[
+    \sum_{|p| > k} \Tr\bigl(\widehat{H}_u(p; y)^\top \widehat{H}_u(p; y)G_y\bigr)
+    \;\le\; \|G_y\|_F \sum_{|p| > k} \lambda^{-|p|}\|M_{u,p}(y)\|_F
+    \;\le\; T_d\,\|G_y\|_F\,\|C_u(y)\|_F.
+  \]
+  Averaging over~$u$ gives $\overline{\Delta}_y \le T_d\,\|G_y\|_F\,\E_u[\|C_u(y)\|_F]$. By Cauchy--Schwarz and Proposition~\ref{prop:decomp}(2), we have $\E_{y,u}[\|C_u(y)\|_F] \le (\E_{y,u}[\|C_u(y)\|_F^2])^{1/2} \le 1$. Taking square roots and applying Cauchy--Schwarz over~$y$ (using $\E_y[\|G_y\|_F] \le r$) gives $\E_y[\overline{\Delta}_y^{1/2}] \le (r\,T_d)^{1/2}$, so some column $y^* \in Q^n$ satisfies $\overline{\Delta}_{y^*} \le r\,T_d$.
+
+  \item \emph{Dual separation and conclusion:} Fix this $y^*$ and write $h := h_{y^*}$, $\Delta := \Delta_{y^*}$, and $\overline{\Delta} := \overline{\Delta}_{y^*}$. Applying Lemma~\ref{lem:sos} to $f + \eta \in \mathcal{P}_{2k} \setminus \Sigma_k$ yields $D \in \mathcal{P}_{2k}$ with $\E[D] = 1$, $\|D\|_\infty \le V_{2d-2}$, $\E[Dh] \ge 0$, and $\E[Df] < -\eta$. By Step~2, Cauchy--Schwarz, and $\E[D^2 f] \le \|D\|_\infty^2\E[f] \le V_{2d-2}^2$,
+  \[
+    \eta \;<\; \E\bigl[D(h - f)\bigr]
+    \;\le\; \E\Bigl[|D|\Bigl(2\sqrt{f\Delta} + \Delta\Bigr)\Bigr]
+    \;\le\; 2V_{2d-2}\sqrt{\overline{\Delta}} + V_{2d-2}\,\overline{\Delta}.
+  \]
+  Put $t := V_{2d-2}\sqrt{\overline{\Delta}} \ge 0$, so $\eta < 2t + t^2$ (as $V_{2d-2} \ge 1$). If $t \le \eta/3$, then $\eta \le 1$ gives $t^2 \le t$ and $2t + t^2 \le 3t \le \eta$, a contradiction; hence $t > \eta/3$ and $\overline{\Delta} > \eta^2/(9\,V_{2d-2}^2)$.
+\end{enumerate}
+
+Combining the upper and lower bounds on $\overline{\Delta}$ gives $r > \eta^2 / (9\,V_{2d-2}^2\,T_d)$. For $b \ge C\log(en/d)$ with $C$ sufficiently large (so $q = 2^b \ge 2n/d$), Lemma~\ref{lem:binom}(1)--(2) yield
+\[
+  V_{2d-2}^2\,T_d
+  \;\le\; \Bigl(\frac{2en}{d}\Bigr)^{4d} \Bigl(\frac{2en}{dq}\Bigr)^{d/2}
+  \;=\; \left(\frac{16\sqrt{2}\,(en/d)^{9/2}}{2^{b/2}}\right)^d
+  \;\le\; 2^{-bd/4},
+\]
+since $2^{b/4} \ge (en/d)^{C/4} \ge 16\sqrt{2}\,(en/d)^{9/2}$ (e.g., for $C = 32$, as $e^{7/2} > 16\sqrt{2}$). Therefore $r > \tfrac{\eta^2}{9}\,2^{bd/4}$, and taking logarithms (absorbing $\log 9$ into $\tfrac{1}{8}bd$ since $bd \ge 2C$) gives $\log r > \tfrac{1}{8}bd - 2\log(1/\eta) = \Omega(bd) - O(\log(1/\eta))$.
+\end{proof}
+
+\subsection{Proof of the \texorpdfstring{$n$}{n}-Coordinate Decomposition}\label{subsec:decomp}
+
+To prove Proposition~\ref{prop:decomp}---decomposing each fiber average of $\{F_x\}$ into $2^n$ pieces with expected weighted Fourier Gram energy at most~$1$---we reduce the $n$-coordinate construction to a single-coordinate step.
+
+\begin{lemma}[One-Coordinate Helstrom--Fourier Split]\label{lem:step}
+Let $t \ge 0$ and $\ell, r \ge 1$ be integers, and let $\{H_w\}_{w \in Q}$ be functions $H_w : \{-1,1\}^t \to \R^{\ell \times r}$. Then there exist families $\{H'_0(\cdot; y), H'_1(\cdot; y) : \{-1,1\}^{t+1} \to \R^{(q\ell) \times r}\}_{y \in Q}$ such that:
+\begin{enumerate}
+  \item For all $y \in Q$ and $(z', z_{t+1}) \in \{-1,1\}^t \times \{-1,1\}$,
+  \[
+    \E_{\beta \in \{0,1\}}\bigl[H'_\beta(z', z_{t+1}; y)^\top H'_\beta(z', z_{t+1}; y)\bigr] \;=\; \frac{2}{q}\sum_{\substack{w \in Q \\ g(w,y) = z_{t+1}}} H_w(z')^\top H_w(z').
+  \]
+  \item $\E_{y \in Q,\,\beta \in \{0,1\}}\bigl[\|\mathcal{C}(H'_\beta(\cdot; y))\|_F^2\bigr] \le \E_{w \in Q}\bigl[\|\mathcal{C}(H_w)\|_F^2\bigr]$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}[Proof of Proposition~\ref{prop:decomp}]
+We induct on $t \in \{0,\dots,n\}$ to construct functions $H_u^{(t)}(\cdot; y_{\le t}, x_{>t}) : \{-1,1\}^t \to \R^{(q^t r) \times r}$ (indexed by $u \in \{0,1\}^t$, $y_{\le t} \in Q^t$, and $x_{>t} \in Q^{n-t}$) such that for all $z \in \{-1,1\}^t$,
+\[
+  \E_{u \in \{0,1\}^t}\bigl[H_u^{(t)}(z; y_{\le t}, x_{>t})^\top H_u^{(t)}(z; y_{\le t}, x_{>t})\bigr] = (2/q)^t \sum_{\substack{x_{\le t} \in Q^t \\ g(x_{\le t}, y_{\le t}) = z}} F_{(x_{\le t}, x_{>t})},
+\]
+and such that $\Phi_t := \E_{y_{\le t}, x_{>t}, u}\bigl[\|\mathcal{C}(H_u^{(t)}(\cdot; y_{\le t}, x_{>t}))\|_F^2\bigr]$ satisfies $\Phi_{t+1} \le \Phi_t$.
+
+At $t = 0$, set $H_\emptyset^{(0)}(\emptyset; \emptyset, x) := F_x^{1/2}$, so $\Phi_0 = \E_x[\|F_x\|_F^2] \le 1$. For the step $t \to t + 1$, fix $(y_{\le t}, x_{>t+1})$ and $u \in \{0,1\}^t$, apply Lemma~\ref{lem:step} to the family $H_w := H_u^{(t)}(\cdot; y_{\le t}, (w, x_{>t+1}))$ indexed by $w \in Q$, and for each $\beta \in \{0,1\}$ define
+\[
+  H_{(u,\beta)}^{(t+1)}\bigl(\cdot; (y_{\le t}, y_{t+1}), x_{>t+1}\bigr) \;:=\; H'_\beta(\cdot; y_{t+1}).
+\]
+Averaging Lemma~\ref{lem:step}(1)--(2) over $u$ and $(y_{\le t}, x_{>t+1})$ advances both claims; taking $H_u(z; y) := H_u^{(n)}(z; y, \emptyset)$ at $t = n$ finishes the proof.
+\end{proof}
+
+To prove Lemma~\ref{lem:step}, we isolate the two-matrix spectral projection inequality governing each coordinate split. Projecting onto the positive and negative eigenspaces $P_0, P_1$ of $B_0 - B_1$ simultaneously orders the diagonal blocks ($P_0 B_0 P_0 \succeq P_0 B_1 P_0$ and $P_1 B_1 P_1 \succeq P_1 B_0 P_1$) and forces $B_0, B_1$ to share the same off-diagonal block $W := P_0 B_0 P_1 = P_0 B_1 P_1$, so cross-terms contribute nonnegatively to $\Tr(B_0 B_1)$.
+
+\begin{lemma}[Two-Matrix Helstrom Frobenius Inequality]\label{lem:helstrom}
+Let $B_0, B_1 \in \mathcal{S}_+^\ell$ and $\lambda \ge 1$. Let $P_0$ and $P_1$ be the orthogonal projections onto the nonnegative and negative eigenspaces of $B_0 - B_1$ (so $P_0 + P_1 = I_\ell$ and $P_0 P_1 = 0$). Then $C_0 := P_0(B_0 + \lambda B_1)P_0$ and $C_1 := P_1(B_1 + \lambda B_0)P_1$ satisfy
+\[
+  \|C_0\|_F^2 + \|C_1\|_F^2 \;\le\; \|B_0\|_F^2 + \|B_1\|_F^2 + 2\lambda^2\Tr(B_0 B_1).
+\]
+\end{lemma}
+\begin{proof}
+Put $A_0 := P_0 B_0 P_0$, $E_0 := P_0 B_1 P_0$, $A_1 := P_1 B_1 P_1$, and $E_1 := P_1 B_0 P_1$ in $\mathcal{S}_+^\ell$. Since $A_a - E_a \in \mathcal{S}_+^\ell$, \textbf{(P1)} gives $\|E_a\|_F^2 = \Tr(E_a^2) \le \Tr(A_a E_a)$ for $a \in \{0,1\}$. Moreover $P_0(B_0 - B_1)P_1 = 0$ gives $W := P_0 B_0 P_1 = P_0 B_1 P_1$, and inserting $I_\ell = P_0 + P_1$ twice yields
+\begin{align*}
+  \|B_0\|_F^2 &= \|A_0\|_F^2 + \|E_1\|_F^2 + 2\|W\|_F^2, \\
+  \|B_1\|_F^2 &= \|E_0\|_F^2 + \|A_1\|_F^2 + 2\|W\|_F^2, \\
+  \Tr(B_0 B_1) &= \Tr(A_0 E_0) + \Tr(A_1 E_1) + 2\|W\|_F^2.
+\end{align*}
+For each $a \in \{0,1\}$, substituting $C_a = A_a + \lambda E_a$ and using $\lambda^2 - 1 \ge 0$ together with $\lambda^2 + 2\lambda - 1 = 2\lambda^2 - (\lambda - 1)^2 \le 2\lambda^2$ gives
+\[
+  \|C_a\|_F^2 = \|A_a\|_F^2 + \|E_a\|_F^2 + (\lambda^2 - 1)\|E_a\|_F^2 + 2\lambda\Tr(A_a E_a) \le \|A_a\|_F^2 + \|E_a\|_F^2 + 2\lambda^2\Tr(A_a E_a).
+\]
+Summing over $a \in \{0,1\}$ and dropping the nonnegative term $(4 + 4\lambda^2)\|W\|_F^2$ proves the lemma.
+\end{proof}
+
+\begin{proof}[Proof of Lemma~\ref{lem:step}]
+We proceed in three short steps: gate $\{H_w\}$ on $\mathbf{1}_{g(w,y) = z_{t+1}}$, bound the average even/odd cross-term via centered spectral decoupling, and split with the Helstrom projections of Lemma~\ref{lem:helstrom}.
+
+\paragraph{1. Gating and even/odd Gram matrices.}
+Identify $\R^{q\ell}$ with $\R^{Q \times [\ell]}$ (blocks indexed by $w \in Q$), and define $H^{\mathrm{gate}}(z', z_{t+1}; y) \in \R^{(q\ell) \times r}$ (with an extra $\sqrt{2}$ to offset averaging over $\beta \in \{0,1\}$ below) by its $w$-block
+\[
+  \bigl[H^{\mathrm{gate}}(z', z_{t+1}; y)\bigr]_w := \frac{2}{\sqrt{q}}\,\mathbf{1}_{g(w,y) = z_{t+1}} H_w(z').
+\]
+Since $\E_{z_{t+1}}[z_{t+1}^\alpha \mathbf{1}_{g(w,y) = z_{t+1}}] = \tfrac{1}{2}g(w,y)^\alpha$ for $\alpha \in \{0,1\}$, the $w$-block of $\widehat{H}^{\mathrm{gate}}(p', \alpha; y)$ equals $q^{-1/2}\,g(w,y)^\alpha\widehat{H}_w(p')$. For each $w \in Q$, collect the weighted Fourier modes of $H_w$ horizontally into a matrix $Y_w := (\lambda^{|p'|/2}\widehat{H}_w(p'))_{p' \in \F_2^t} \in \R^{\ell \times (2^t r)}$ (so $Y_w Y_w^\top = \mathcal{C}(H_w)$). Stack $\{Y_w\}_{w \in Q}$ vertically into $Y \in \R^{(q\ell) \times (2^t r)}$, and set $S_y := \operatorname{diag}(g(w,y)I_\ell)_{w \in Q}$ (symmetric and orthogonal). Then the $z_{t+1}$-even and $z_{t+1}$-odd weighted Gram matrices are
+\begin{align*}
+  B_0 &:= \sum_{p' \in \F_2^t} \lambda^{|p'|}\widehat{H}^{\mathrm{gate}}(p', 0; y)\widehat{H}^{\mathrm{gate}}(p', 0; y)^\top = \frac{1}{q}YY^\top \in \mathcal{S}_+^{q\ell}, \\
+  B_1(y) &:= \sum_{p' \in \F_2^t} \lambda^{|p'|}\widehat{H}^{\mathrm{gate}}(p', 1; y)\widehat{H}^{\mathrm{gate}}(p', 1; y)^\top = S_y B_0 S_y \in \mathcal{S}_+^{q\ell},
+\end{align*}
+where $B_0$ is independent of~$y$ and $\|B_1(y)\|_F^2 = \|B_0\|_F^2$.
+
+\paragraph{2. Centered spectral decoupling.}
+To linearize the action of $G_g$ inside $\Tr(B_0 B_1(y))$, form the dual Gram matrices $Z_w := Y_w^\top Y_w \in \mathcal{S}_+^{2^t r}$ (so $\|Z_w\|_F^2 = \|\mathcal{C}(H_w)\|_F^2$), with mean $\overline{Z} := \E_w[Z_w]$ and centered parts $Z_w^\perp := Z_w - \overline{Z}$. Since $\|Y_w Y_{w'}^\top\|_F^2 = \langle Z_w, Z_{w'}\rangle_F$, we have $\|B_0\|_F^2 = q^{-2}\sum_{w,w'}\langle Z_w, Z_{w'}\rangle_F = \|\overline{Z}\|_F^2$, and therefore $\E_w[\|Z_w^\perp\|_F^2] = \E_w[\|\mathcal{C}(H_w)\|_F^2] - \|B_0\|_F^2$. By column balance \textbf{(G2)},
+\begin{align*}
+  \Tr\bigl(B_0 B_1(y)\bigr)
+  &\;=\; \frac{1}{q^2}\sum_{w,w' \in Q} g(w,y)g(w',y)\langle Z_w, Z_{w'}\rangle_F \\
+  &\;=\; \left\|\frac{1}{q}\sum_{w \in Q} g(w,y) Z_w\right\|_F^2
+   \;=\; \left\|\frac{1}{q}\sum_{w \in Q} g(w,y) Z_w^\perp\right\|_F^2.
+\end{align*}
+Applying $\|G_g^\top v\|_2^2 \le 2q\|v\|_2^2$ (property \textbf{(G3)} of Lemma~\ref{lem:decouple}) entrywise to $Z_w^\perp$ and summing over all matrix entries yields
+\begin{align*}
+  \E_{y \in Q}\bigl[\Tr\bigl(B_0 B_1(y)\bigr)\bigr]
+  &\;=\; \frac{1}{q^3}\sum_{y \in Q}\left\|\sum_{w \in Q} g(w,y) Z_w^\perp\right\|_F^2 \\
+  &\;\le\; \frac{2}{q}\,\E_{w \in Q}\bigl[\|Z_w^\perp\|_F^2\bigr]
+   \;=\; \frac{2}{q}\Bigl(\E_{w \in Q}\bigl[\|\mathcal{C}(H_w)\|_F^2\bigr] - \|B_0\|_F^2\Bigr).
+\end{align*}
+
+\paragraph{3. Helstrom split and sign flip.}
+Let $P_0(y), P_1(y)$ be the Helstrom projections of Lemma~\ref{lem:helstrom} for $(B_0, B_1(y))$ (which are independent of~$z$, and hence commute with the Fourier transform), and set
+\[
+  H'_\beta(z', z_{t+1}; y) := z_{t+1}^\beta\,P_\beta(y)H^{\mathrm{gate}}(z', z_{t+1}; y) \qquad (\beta \in \{0,1\}).
+\]
+Since $z_{t+1}^{2\beta} = 1$ and $P_0(y)^2 + P_1(y)^2 = I_{q\ell}$, we have $\E_\beta[H'_\beta{}^\top H'_\beta] = \tfrac{1}{2}(H^{\mathrm{gate}})^\top H^{\mathrm{gate}}$, proving~(1). Moreover, multiplying by $z_{t+1}^\beta$ shifts $\widehat{H}'_\beta(p', \alpha; y) = P_\beta(y)\widehat{H}^{\mathrm{gate}}(p', \alpha \oplus \beta; y)$, giving $\mathcal{C}(H'_0(\cdot; y)) = P_0(y)(B_0 + \lambda B_1(y))P_0(y)$ and $\mathcal{C}(H'_1(\cdot; y)) = P_1(y)(B_1(y) + \lambda B_0)P_1(y)$. Applying Lemma~\ref{lem:helstrom}, averaging over $y \in Q$, and substituting $\lambda^2 = q/2$ cancels $\|B_0\|_F^2$ identically:
+\begin{align*}
+  \E_{y \in Q,\,\beta \in \{0,1\}}\bigl[\|\mathcal{C}(H'_\beta(\cdot; y))\|_F^2\bigr]
+  &\;\le\; \|B_0\|_F^2 + \lambda^2\E_y\bigl[\Tr\bigl(B_0 B_1(y)\bigr)\bigr] \\
+  &\;\le\; \|B_0\|_F^2 + \Bigl(\E_{w \in Q}\bigl[\|\mathcal{C}(H_w)\|_F^2\bigr] - \|B_0\|_F^2\Bigr)
+   \;=\; \E_{w \in Q}\bigl[\|\mathcal{C}(H_w)\|_F^2\bigr]. \qedhere
+\end{align*}
+\end{proof}
+
+\begin{remark}[General spectral gadgets and unshifted inner product]\label{rem:gadget}
+Across Sections~\ref{sec:core}, \ref{sec:kmr_lp}, and~\ref{sec:comm}, the gadget~$g$ enters \emph{only} via properties \textbf{(G1)}--\textbf{(G3)} of Lemma~\ref{lem:decouple}.
+\begin{enumerate}
+  \item \emph{General doubly balanced spectral gadgets:} For any finite alphabet $Q$ ($|Q| = q \ge 2$) and doubly balanced $g' : Q \times Q \to \{-1,1\}$ with $\sigma := \|G_{g'}\|_\op \in [\sqrt{q}, q]$, setting $\lambda := q/\sigma \ge 1$ replaces $2/q$ in $T_d$ by $\sigma^2/q^2$. Thus Theorems~\ref{thm:intro-lift}, \ref{thm:lp-lift}, and~\ref{thm:rect-junta}, as well as the lower bound of Theorem~\ref{thm:intro-nondet}, hold verbatim with $b$ replaced by $2\log(q/\sigma)$ whenever $\log(q/\sigma) \ge C\log(en/d)$ (the upper bound of Theorem~\ref{thm:intro-nondet} is $O(C^1(F)\log q)$, matching when $\log(q/\sigma) = \Theta(\log q)$).
+  \item \emph{Unshifted inner product:} For $b \ge 3$ and $g_{\mathrm{IP}}(u,v) := (-1)^{u_1 v_1 \oplus \dots \oplus u_b v_b}$, fixing $u_2 = 1$ and $v_1 = 1$ embeds the $(b-1)$-bit gadget~$g$ as a submatrix, transferring all lower bounds (and Theorem~\ref{thm:rect-junta} restricted to this submatrix, while Theorem~\ref{thm:intro-nondet}'s upper bound holds directly on $Q^n \times Q^n$) with $b$ replaced by $b - 1$.
+\end{enumerate}
+\end{remark}
+
+\subsection{Proof of Cone Separation}\label{subsec:sos-sep}
+
+We conclude this section by proving Lemma~\ref{lem:sos}, which yields a separating polynomial $D \in \mathcal{P}_m$ with $\E[D] = 1$ and $\|D\|_\infty \le V_m$ for any closed convex cone $\mathcal{K} \subseteq \mathcal{P}_m$ containing $1 \pm \chi_p$ ($|p| \le m$).
+
+\begin{proof}[Proof of Lemma~\ref{lem:sos}]
+Since $1 + \chi_{0^n} = 2 \in \mathcal{K}$ and $\mathcal{K}$ is a closed cone, we have $0 \in \mathcal{K}$. Let $s^* \in \mathcal{K}$ minimize $\|s - h\|_2^2 := \E[(s - h)^2]$ over $\mathcal{K}$ (attained on the compact set $\{s \in \mathcal{K} : \|s\|_2 \le 2\|h\|_2\}$), and put $D_0 := s^* - h \in \mathcal{P}_m \setminus \{0\}$. Perturbing along $s^* + \tau s$ ($\tau \downarrow 0$) and $(1 + \tau)s^*$ ($\tau \uparrow 0$) gives $\E[D_0 s] \ge 0$ for all $s \in \mathcal{K}$, together with $\E[D_0 s^*] = 0$ and $\E[D_0 h] = -\|D_0\|_2^2 < 0$. Because $1 \pm \chi_p \in \mathcal{K}$ for all $|p| \le m$, we have $|\widehat{D}_0(p)| \le \E[D_0]$ for every $|p| \le m$. Since $D_0 \ne 0$, some $\widehat{D}_0(p) \ne 0$, forcing $\E[D_0] > 0$. Setting $D := D_0/\E[D_0]$ gives $|\widehat{D}(p)| \le 1$ for all $|p| \le m$ (and $0$ outside), so $\|D\|_\infty \le \sum_{|p|\le m}|\widehat{D}(p)| \le V_m$.
+
+For $\mathcal{K} = \Sigma_k \subseteq \mathcal{P}_{2k}$, write $v_k(z) := (\chi_p(z))_{|p| \le k} \in \R^{V_k}$ (since $|\{p \in \F_2^n : |p| \le k\}| = V_k$). Then $\Sigma_k = \{z \mapsto v_k(z)^\top \Gamma v_k(z) : \Gamma \in \mathcal{S}_+^{V_k}\}$ is a convex cone; if $s^{(t)}(z) = v_k(z)^\top \Gamma^{(t)} v_k(z) \to s(z)$, then $\|\Gamma^{(t)}\|_F \le \Tr(\Gamma^{(t)}) = \E[s^{(t)}]$ (using $\E_z[v_k(z)v_k(z)^\top] = I_{V_k}$ and \textbf{(P2)}), so compactness gives $s \in \Sigma_k$. Finally, splitting any $|p| \le 2k$ as $p = p_1 \oplus p_2$ with $|p_1|, |p_2| \le k$ puts $1 \pm \chi_p = \tfrac{1}{2}(\chi_{p_1} \pm \chi_{p_2})^2 \in \Sigma_k$.
+\end{proof}
+
+\section{Applications to CSPs and Combinatorial Polytopes}\label{sec:csp}
+
+Theorem~\ref{thm:intro-csp} and Corollaries~\ref{cor:intro-3sat}--\ref{cor:intro-polytopes} follow from Theorem~\ref{thm:intro-lift} via the standard planting and slack-matrix reductions of~\cite{GPT13,FMP+15,LRS15,BPZ15,KMR17}.
+
+\subsection{Approximating Constraint Satisfaction Problems}\label{subsec:csp-apps}
+
+For $0 \le s < c' \le 1$, let $\mathcal{F}_{N,\le s} := \{I \in \CSP(P)_N : \opt(I) \le s\}$ and define the CSP slack matrix $\mathcal{M}_{N,c',s} \in \R_{\ge 0}^{\mathcal{F}_{N,\le s} \times \{-1,1\}^N}$ by $\mathcal{M}_{N,c',s}(I,w) := c' - I(w)$. By the slack-matrix theorem of Lee, Raghavendra, and Steurer~\cite[Proposition~6.1]{LRS15} and Braun, Pokutta, and Zink~\cite[Theorem~3.5]{BPZ15}, any real SDP relaxation of size~$r \ge 1$ achieving a $(c',s)$-approximation satisfies $r \ge \rankpsd(\mathcal{M}_{N,c',s}) - 1$, and any complex Hermitian one satisfies $2r \ge \rankpsd(\mathcal{M}_{N,c',s}) - 1$ (via $X_1 + iX_2 \mapsto 2^{-1/2}\bigl(\begin{smallmatrix}X_1 & X_2 \\ -X_2 & X_1\end{smallmatrix}\bigr)$; see~\cite{FGP+15}). In either case, $3r \ge 2r + 1 \ge \rankpsd(\mathcal{M}_{N,c',s})$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:intro-csp}]
+Take a sufficiently large absolute constant $C > 0$ (at least the constant of Theorem~\ref{thm:intro-lift}). Rescaling $c - \varepsilon - I_n$ so that $\varepsilon \in (0,1]$ supplies the SoS slack, put $\mu := \E[c - \varepsilon - I_n]$ and $f := (c - \varepsilon - I_n)/\mu$. Since $0 \le I_n(w) \le s < c - \varepsilon \le 1 - \varepsilon$ for all $w \in \{-1,1\}^n$, we have $\mu \in [c - \varepsilon - s,\, 1 - \varepsilon]$ and $f \ge 0$, with $\E[f] = 1$ and $\deg(f) \le k$. Moreover, $c - I_n = \mu(f + \varepsilon) + \varepsilon(1 - \mu)$ with $\varepsilon(1 - \mu) > 0$, so $f + \varepsilon \in \Sigma_j$ implies $c - I_n \in \Sigma_j$; hence $\sosdeg(f + \varepsilon) \ge \sosdeg(c - I_n) \ge d > \lceil k/2\rceil \ge \lceil\deg(f)/2\rceil$.
+
+For $b \ge C\log(en/d)$ ($q := 2^b$) and $N \ge qn$, we embed $\mu M_f^b$ into $\mathcal{M}_{N,c-\varepsilon,s}$ following~\cite[Section~7]{KMR17}. Partition $[qn] \subseteq [N]$ into $n$ blocks of size~$q$ indexed by $Q = \{0,1\}^b$. For each $x \in Q^n$, let $I_x \in \mathcal{F}_{N,\le s}$ substitute the $x_i$-th variable of block~$i$ for $z_i$ in $I_n$ (preserving $\opt(I_x) = \opt(I_n) \le s$), and for each $y \in Q^n$, let $\tilde{y} \in \{-1,1\}^N$ assign $g(\beta, y_i)$ to the $\beta$-th variable of block~$i$ (and~$1$ outside $[qn]$). Then $\mathcal{M}_{N,c-\varepsilon,s}(I_x, \tilde{y}) = c - \varepsilon - I_n(g(x,y)) = \mu M_f^b(x,y)$, so $\rankpsd(\mathcal{M}_{N,c-\varepsilon,s}) \ge \rankpsd(M_f^b)$ (pulling back any PSD factorization along $(x,y) \mapsto (I_x,\tilde{y})$). Applying Theorem~\ref{thm:intro-lift} to~$f$ with $\eta := \varepsilon$ shows that any real or complex SDP relaxation of size $r \ge 1$ satisfies $\log r \ge \log\rankpsd(M_f^b) - \log 3 = \Omega(bd) - O(\log(1/\varepsilon))$ (absorbing $\log 3$ into $\Omega(bd)$ for sufficiently large~$C$).
+\end{proof}
+
+\begin{proof}[Proof of Corollaries~\ref{cor:intro-3sat} and~\ref{cor:intro-kcsp}]
+Linear-degree Sum-of-Squares lower bounds are known for MAX-3XOR and MAX-3SAT~\cite{Sch08} (cf.~\cite{Gri01b}) and for predicates whose satisfying assignments contain a balanced pairwise-independent subgroup~\cite{Tul09} (extended to all predicates supporting a balanced pairwise-independent distribution in~\cite{BCK15,KMOW17}). Specifically, for every $\varepsilon_2 > 0$ there is a constant $\alpha = \alpha(P, \varepsilon_2) \in (0,1]$ such that for all sufficiently large~$n$, there exists an $n$-variable instance $I_n$ with $\opt(I_n) \le r_0 + \varepsilon_2$ together with a linear functional $\widetilde{\E}$ on $\mathcal{P}_{2\lfloor\alpha n\rfloor}$ satisfying $\widetilde{\E}[1] = \widetilde{\E}[I_n] = 1$ and $\widetilde{\E}[h^2] \ge 0$ for all $h \in \mathcal{P}_{\lfloor\alpha n\rfloor}$. (These works count Lasserre rounds; converting to our degree convention changes $\alpha$ by at most a constant factor.) For $c := 1 - \varepsilon_1/2 < 1$, this pseudo-expectation satisfies $\widetilde{\E}[c - I_n] < 0 \le \widetilde{\E}[s']$ for all $s' \in \Sigma_{\lfloor\alpha n\rfloor}$, so $\sosdeg(c - I_n) \ge \lfloor\alpha n\rfloor + 1 \ge \lceil\alpha n\rceil =: d$.
+
+Apply Theorem~\ref{thm:intro-csp} with $s := r_0 + \varepsilon_2$, $c := 1 - \varepsilon_1/2$, and $\varepsilon := \varepsilon_1/2$ (note $\varepsilon < 1 - r_0 - \varepsilon_2 - \varepsilon_1/2 = c - s$). Fix the constant block length $b := \lceil C\log(e/\alpha)\rceil \ge C\log(en/d)$ and $q := 2^b$. Given a sufficiently large $N$, set $n := \lfloor N/q\rfloor = \Theta(N)$, so $N \ge qn$ and $d \ge \alpha n > \lceil k/2\rceil$. Theorem~\ref{thm:intro-csp} shows that every real or complex SDP relaxation achieving a $(1 - \varepsilon_1, r_0 + \varepsilon_2)$-approximation on $N$ variables has size at least $2^{\Omega(bd) - O(\log(1/\varepsilon_1))} = 2^{\Omega(N)}$. Since an LP relaxation with $r$ inequalities yields a nonnegative factorization of the slack matrix of rank at most $r + 1$~\cite{Yan91,BFPS15} and $\rankpsd \le \rankp$, the same lower bounds hold for LP relaxations.
+\end{proof}
+
+\subsection{Extension Complexity of Combinatorial Polytopes}\label{subsec:polytope-apps}
+
+\begin{proof}[Proof of Corollary~\ref{cor:intro-polytopes}]
+Fix the constant block length $b := \lceil 3C\rceil$ (where $C$ is the constant of Theorem~\ref{thm:intro-lift}) and $q := 2^b$. For odd $n = 2m + 1 \ge 5$, define $f : \{-1,1\}^n \to \R_{\ge 0}$ by
+\[
+  f(z) \;:=\; \frac{\bigl(\sum_{i=1}^n z_i\bigr)^2 - 1}{n - 1}.
+\]
+Because $n$ is odd, $\sum_{i=1}^n z_i$ is an odd integer, so $f \ge 0$, $\E[f] = 1$, and $\deg(f) = 2$. By Grigoriev~\cite{Gri01a} (cf.~\cite[Section~5.1]{LRS15}), there exists a linear functional $\widetilde{\E}$ on $\mathcal{P}_{2m}$ satisfying $\widetilde{\E}[1] = 1$ and $\widetilde{\E}[h^2] \ge 0$ for all $h \in \mathcal{P}_m$, together with $\widetilde{\E}[(\sum_{i=1}^n z_i)h(z)] = 0$ for all $h \in \mathcal{P}_{2m-1}$ (explicitly, $\widetilde{\E}[\chi_p] = 0$ for $|p|$ odd and $\widetilde{\E}[\chi_p] = (-1)^j\prod_{t=1}^j \tfrac{2t-1}{n - 2t + 1}$ for $|p| = 2j \le 2m$). In particular, $\widetilde{\E}[(\sum_{i=1}^n z_i)^2] = 0$. Setting $\eta := \tfrac{1}{2(n - 1)} \in (0, 1]$ gives $\widetilde{\E}[f + \eta] = -\tfrac{1}{2(n-1)} < 0$, so $\sosdeg(f + \eta) \ge m + 1 = (n + 1)/2 =: d$. Since $\lceil\deg(f)/2\rceil = 1 < d$ and $\log(en/d) < \log(2e) < 3$, we have $b \ge C\log(en/d)$, and Theorem~\ref{thm:intro-lift} yields
+\[
+  \log \rankpsd(M_f^b) \;\ge\; \Omega(b\cdot d) - O(\log(1/\eta)) \;=\; \Omega(n) - O(\log n) \;=\; \Omega(n).
+\]
+
+Now let $N \ge 5q$, and let $n$ be the largest odd integer with $qn \le N$ (so $n = \Theta(N)$). Partition $[qn] \subseteq [N]$ into $n$ blocks of size~$q$ indexed by $Q = \{0,1\}^b$. Switching to $\{-1,1\}$-valued vertices, let $\mathrm{COR}_{\pm}(N) := \operatorname{conv}\{ww^\top : w \in \{-1,1\}^N\}$, which is the image of $\mathrm{COR}(N)$ under the affine map $\psi(Y)_{i,j} := 4Y_{i,j} - 2Y_{i,i} - 2Y_{j,j} + 1$ (since $v_i^2 = v_i$ gives $\psi(vv^\top) = (2v - \mathbf{1})(2v - \mathbf{1})^\top$) and is affinely isomorphic to $\mathrm{CUT}(N) := \operatorname{conv}\bigl\{(\tfrac{1 - w_i w_j}{2})_{i < j} : w \in \{-1,1\}^N\bigr\}$ (since $w_i^2 = 1$). For each $x \in Q^n$, define $v_x \in \{0,1\}^N$ with $(v_x)_{i,\beta} := \mathbf{1}_{\beta = x_i}$ (and~$0$ outside $[qn]$); since $n$ is odd, $\langle v_x v_x^\top, ww^\top\rangle = (\sum_{i=1}^n w_{i,x_i})^2 \ge 1$ is a valid linear inequality on $\mathrm{COR}_{\pm}(N)$. For each $y \in Q^n$, define $\tilde{y} \in \{-1,1\}^N$ by $\tilde{y}_{i,\beta} := g(\beta, y_i)$ (and~$1$ outside $[qn]$), giving a vertex $\tilde{y}\tilde{y}^\top \in \mathrm{COR}_{\pm}(N)$ whose slack on inequality $v_x v_x^\top$ is
+\[
+  \langle v_x v_x^\top, \tilde{y}\tilde{y}^\top\rangle - 1 \;=\; \Bigl(\sum_{i=1}^n g(x_i, y_i)\Bigr)^2 - 1 \;=\; (n - 1)\,M_f^b(x, y).
+\]
+By Gouveia, Parrilo, and Thomas~\cite{GPT13}, $\operatorname{xc}_{\mathrm{psd}}(\mathrm{COR}_{\pm}(N))$ equals the PSD rank of its facet slack matrix, which is at least the PSD rank of any submatrix of valid-inequality slacks. Since affine projections cannot increase PSD extension complexity,
+\[
+  \operatorname{xc}_{\mathrm{psd}}\bigl(\mathrm{COR}(N)\bigr)
+  \;\ge\; \operatorname{xc}_{\mathrm{psd}}\bigl(\mathrm{COR}_{\pm}(N)\bigr)
+  \;=\; \operatorname{xc}_{\mathrm{psd}}\bigl(\mathrm{CUT}(N)\bigr)
+  \;\ge\; \rankpsd(M_f^b)
+  \;=\; 2^{\Omega(N)}.
+\]
+Finally, by the extended-formulation reductions of Fiorini, Massar, Pokutta, Tiwary, and de Wolf~\cite[Lemmas~8 and~11]{FMP+15}, $\mathrm{COR}(k)$ is a linear projection of a face of $\mathrm{STAB}(G_N)$ (for an explicit graph $G_N$ on $N = O(k^2)$ vertices) and of $\mathrm{TSP}(K_N)$ (for $N = O(k^2)$), yielding $2^{\Omega(\sqrt{N})}$ for both polytopes; complex lifts reduce the real dimension by at most a factor of~$2$.
+\end{proof}
+
+\section{LP Lifting}\label{sec:kmr_lp}
+
+Specializing the non-expanding potential-splitting method of Section~\ref{sec:core} to nonnegative factorizations gives a short, entropy-free proof and degree-scaled strengthening of the LP lifting theorem of Kothari, Meka, and Raghavendra~\cite{KMR17}. Every matrix step reduces to a scalar one-liner: Helstrom projection becomes an exact conical split of affine functions on $\{-1,1\}$, centered spectral decoupling acts directly on $h - \mu_0\mathbf{1}_Q$, and pointwise monotonicity $0 \le h_y \le f$ eliminates the $\sqrt{\overline{\Delta}_y}$ loss.
+
+\begin{definition}[Conical Junta Degree and Nonnegative Rank]\label{def:lp-junta}
+Let $n \ge 1$ be an integer.
+\begin{enumerate}
+  \item \emph{Conical juntas:} For $\tau \in \{*, +1, -1\}^n$, write $|\tau| := |\{i \in [n] : \tau_i \ne *\}|$ and define the subcube density
+  \[
+    J_\tau(z) \;:=\; \prod_{i \in [n] : \tau_i \ne *} (1 + \tau_i z_i) \;\ge\; 0 \qquad \bigl(\E[J_\tau] = 1\bigr).
+  \]
+  For an integer $0 \le k \le n$, the \emph{conical $k$-junta cone} is $\mathcal{J}_k := \{\sum_{|\tau| \le k} w_\tau J_\tau : w_\tau \ge 0\} \subseteq \mathcal{P}_k$. For $h : \{-1,1\}^n \to \R_{\ge 0}$, its \emph{conical junta degree} $\degp(h) \in \{0,\dots,n\}$ is the least integer $k \ge 0$ with $h \in \mathcal{J}_k$.
+  \item \emph{Nonnegative rank:} For a nonzero entrywise nonnegative matrix $M \in \R_{\ge 0}^{\mathcal{X} \times \mathcal{Y}}$, its \emph{nonnegative rank} $\rankp(M)$ is the smallest integer $r \ge 1$ admitting functions $a_j : \mathcal{X} \to \R_{\ge 0}$ and $b_j : \mathcal{Y} \to \R_{\ge 0}$ ($j \in [r]$) with $M(x,y) = \sum_{j=1}^r a_j(x)b_j(y)$ for all $(x,y) \in \mathcal{X} \times \mathcal{Y}$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[LP Lifting Theorem]\label{thm:lp-lift}
+There exists an absolute constant $C > 0$ such that for every integer $n \ge 2$, every $\eta \in (0,1]$, every $f : \{-1,1\}^n \to \R_{\ge 0}$ with $\E[f] = 1$, every integer $d$ with $\deg(f) < d \le \degp(f + \eta)$, and every integer $b \ge C\log(en/d)$,
+\[
+  \log \rankp(M_f) \;\ge\; \Omega(b\cdot d) - O(\log(1/\eta)).
+\]
+\end{theorem}
+
+Theorem~\ref{thm:lp-lift} (as well as the communication-complexity results in Section~\ref{sec:comm}) rests on the following inductive subcube decomposition, proved after we deduce Theorem~\ref{thm:lp-lift}.
+
+\begin{lemma}[Inductive Subcube Split]\label{lem:lp-split}
+Let $n \ge 1$ and $b \ge 2$ be integers ($Q := \{0,1\}^b$ and $q := 2^b$), and let $\phi : Q^n \to \R_{\ge 0}$. Then there exist nonnegative weights $\{c_\tau(y)\}_{y \in Q^n,\,\tau \in \{*,+1,-1\}^n}$ such that:
+\begin{enumerate}
+  \item $\sum_{\tau \in \{*,+1,-1\}^n} c_\tau(y)\,J_\tau(z) = (2/q)^n \sum_{x \in Q^n : g(x,y) = z} \phi(x)$ for all $y \in Q^n$ and $z \in \{-1,1\}^n$;
+  \item $\E_{y \in Q^n}\!\bigl[\sum_{\tau \in \{*,+1,-1\}^n} (q/2)^{|\tau|}\,c_\tau(y)^2\bigr] \le \E_{x \in Q^n}[\phi(x)^2]$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}[Proof of Theorem~\ref{thm:lp-lift}]
+Take $C := 16$. For any $S \subseteq [n]$, every nonnegative function $\varphi : \{-1,1\}^n \to \R_{\ge 0}$ depending only on $z_S$ lies in $\mathcal{J}_{|S|}$ via $\varphi = \sum_{a \in \{-1,1\}^S} 2^{-|S|}\varphi(a)J_{\tau_a}$, where $\tau_a$ fixes $S$ to~$a$ and is~$*$ outside~$S$. Taking $S = [n]$ gives $\degp(h) \le n$ for every $h \ge 0$, and $d = 1$ would force $\deg(f) = 0$ and $f + \eta \in \mathcal{J}_0$; hence $2 \le d \le n$, $b \ge 16\log(en/d) > 16 \ge 2$, and $k := d - 1 \ge \max(1,\deg(f))$ gives $f + \eta \in \mathcal{P}_k \setminus \mathcal{J}_k$. Put $q := 2^b$ and $T_d^+ := \bigl(\sum_{s=d}^n\binom{n}{s}(4/q)^s\bigr)^{1/2}$.
+
+Write $M_f^b(x,y) = \sum_{j=1}^r a_j(x)b_j(y)$ with $r := \rankp(M_f^b)$. By minimality of~$r$ (and $M_f^b \not\equiv 0$), every $j \in [r]$ satisfies $\mu_j := \E_y[b_j(y)] > 0$; setting $g_j := b_j/\mu_j$ and $f_j := \mu_j a_j$ gives $\E_y[\sum_{j=1}^r g_j(y)] = r$, while row balance \textbf{(G1)} (Lemma~\ref{lem:decouple}) gives $\sum_{j=1}^r f_j(x) = \E_y[M_f^b(x,y)] = 1$ and hence $\sum_{j=1}^r f_j(x)^2 \le 1$. Apply Lemma~\ref{lem:lp-split} to each $f_j$ to get $c_{j,\tau}(y) \ge 0$, and put $\Psi_{j,y} := \sum_\tau (q/2)^{|\tau|}c_{j,\tau}(y)^2$, so $\E_y[\sum_{j=1}^r \Psi_{j,y}] \le 1$. By column balance \textbf{(G2)}, $\sum_{j=1}^r g_j(y)\sum_\tau c_{j,\tau}(y)J_\tau(z) = f(z)$. Keeping $|\tau| \le k$ defines $h_y \in \mathcal{J}_k$ with $0 \le h_y \le f$. Since $\E_z[J_\tau] = 1$ and $|\{\tau : |\tau| = s\}| = \binom{n}{s}2^s$, Cauchy--Schwarz gives
+\[
+  \E_z\bigl[|f - h_y|\bigr] = \sum_{j=1}^{r} g_j(y) \sum_{|\tau| \ge d} c_{j,\tau}(y) \le T_d^+\sum_{j=1}^{r} g_j(y)\sqrt{\Psi_{j,y}} \le T_d^+\Bigl(\sum_{j=1}^{r} g_j(y)\Bigr)\Bigl(\sum_{j=1}^{r} \Psi_{j,y}\Bigr)^{1/2}.
+\]
+Write $\Psi_y := \sum_{j=1}^r \Psi_{j,y}$. By Cauchy--Schwarz over~$y$, $\E_y[\Psi_y^{1/2}] \le (\E_y[\Psi_y])^{1/2} \le 1$, so taking square roots and applying Cauchy--Schwarz over~$y$ again gives $\E_y[(\E_z|f - h_y|)^{1/2}] \le (r\,T_d^+)^{1/2}$. Thus some $y^* \in Q^n$ satisfies $\E_z[|f - h_{y^*}|] \le r\,T_d^+$.
+
+Moreover, $\mathcal{J}_k \subseteq \mathcal{P}_k$ is a closed convex cone (if $s^{(t)} = \sum_{|\tau| \le k} w_\tau^{(t)}J_\tau \to s$ with $w_\tau^{(t)} \ge 0$, then $\sum_{|\tau| \le k} w_\tau^{(t)} = \E[s^{(t)}] \to \E[s]$, so compactness gives $s \in \mathcal{J}_k$), and the subcube identity above on $S := \{i : p_i = 1\}$ puts $1 \pm \chi_p \in \mathcal{J}_k$ for all $|p| \le k$. Applying Lemma~\ref{lem:sos} to $\mathcal{K} = \mathcal{J}_k \subseteq \mathcal{P}_k$ and $f + \eta \in \mathcal{P}_k \setminus \mathcal{J}_k$ yields $D \in \mathcal{P}_k$ with $\E[D] = 1$, $\E[D h_{y^*}] \ge 0$, $\E[D(f+\eta)] < 0$, and $\|D\|_\infty \le V_{d-1}$, giving $0 \le \E[Dh_{y^*}] < -\eta + V_{d-1}\,\E_z[|f - h_{y^*}|]$ and hence $r > \eta / (V_{d-1}\,T_d^+)$. Since $b \ge 16\log(en/d)$, we have $q = 2^b \ge (en/d)^{16} > 4n/d$, so Lemma~\ref{lem:binom}(1)--(2) give $V_{d-1} \le (en/d)^d$ and $T_d^+ \le \bigl(2\sqrt{e(n/d)}/2^{b/2}\bigr)^d$. Because $2^{b/4} \ge (en/d)^4 > 2(en/d)^{3/2}$, we obtain $V_{d-1}\,T_d^+ \le 2^{-bd/4}$, so $r > \eta\,2^{bd/4}$ and $\log r > \tfrac{1}{4}bd - \log(1/\eta) = \Omega(bd) - O(\log(1/\eta))$.
+\end{proof}
+
+\begin{proof}[Proof of Lemma~\ref{lem:lp-split}]
+We induct on $t \in \{0,\dots,n\}$ to construct nonnegative weights $c_\tau^{(t)}(y_{\le t}, x_{>t})$ indexed by $\tau \in \{*,+1,-1\}^t$ satisfying
+\[
+  \sum_\tau c_\tau^{(t)}(y_{\le t}, x_{>t})\,J_\tau(z_{\le t}) = (2/q)^t\sum_{\substack{x_{\le t} \in Q^t \\ g(x_{\le t},y_{\le t})=z_{\le t}}} \phi(x_{\le t}, x_{>t}),
+\]
+together with $\Phi_{t+1} \le \Phi_t$ for $\Phi_t := \E_{y_{\le t}}\E_{x_{>t}}\sum_\tau (q/2)^{|\tau|}(c_\tau^{(t)})^2$. At $t = 0$, set $c_\emptyset^{(0)}(\emptyset, x) := \phi(x)$.
+
+For $t \to t + 1$, fix $(y_{\le t}, x_{>t+1})$ and $\tau$, and write $h(w) := c_\tau^{(t)}(y_{\le t}, (w, x_{>t+1})) \ge 0$. For $y \in Q$ and $z_{t+1} \in \{-1,1\}$, using $\mathbf{1}_{g(w,y) = z_{t+1}} = \tfrac{1}{2}(1 + z_{t+1}g(w,y))$,
+\[
+  \frac{2}{q}\sum_{\substack{w \in Q \\ g(w,y) = z_{t+1}}} h(w) = \mu_0 + \mu_1(y)\,z_{t+1}, \qquad \mu_0 := \E_w[h(w)] \ge 0, \quad \mu_1(y) := \E_w[g(w,y)h(w)].
+\]
+Since $|\mu_1(y)| \le \mu_0$, we have the exact conical identity
+\[
+  \mu_0 + \mu_1(y)\,z_{t+1} = \bigl(\mu_0 - |\mu_1(y)|\bigr) + \max\bigl(\mu_1(y), 0\bigr)(1 + z_{t+1}) + \max\bigl(-\mu_1(y), 0\bigr)(1 - z_{t+1}).
+\]
+Setting $c_{(\tau,*)}^{(t+1)} := \mu_0 - |\mu_1(y)|$, $c_{(\tau,+1)}^{(t+1)} := \max(\mu_1(y), 0)$, and $c_{(\tau,-1)}^{(t+1)} := \max(-\mu_1(y), 0)$ preserves nonnegativity and the fiber identity (since $J_\tau(z_{\le t})$ is independent of~$w$). Since $0 \le \mu_0 - |\mu_1(y)| \le \mu_0$,
+\[
+  \bigl(c_{(\tau,*)}^{(t+1)}\bigr)^2 + \frac{q}{2}\Bigl(\bigl(c_{(\tau,+1)}^{(t+1)}\bigr)^2 + \bigl(c_{(\tau,-1)}^{(t+1)}\bigr)^2\Bigr) \le \mu_0^2 + \frac{q}{2}\,\mu_1(y)^2.
+\]
+Put $h_\perp := h - \mu_0\mathbf{1}_Q$, so $\E_w[h_\perp^2] = \E_w[h^2] - \mu_0^2$. By column balance \textbf{(G2)}, we have $\mu_1(y) = \E_w[g(w,y)h_\perp(w)] = q^{-1}(G_g^\top h_\perp)_y$, and hence \textbf{(G3)} (Lemma~\ref{lem:decouple}) gives
+\[
+  \E_y[\mu_1(y)^2] = \frac{1}{q^3}\|G_g^\top h_\perp\|_2^2 \le \frac{2q}{q^3}\|h_\perp\|_2^2 = \frac{2}{q}\bigl(\E_w[h^2] - \mu_0^2\bigr).
+\]
+Averaging the child-weight bound above over $y \in Q$ therefore yields at most $\mu_0^2 + (\E_w[h^2] - \mu_0^2) = \E_w[h^2]$. Multiplying by $(q/2)^{|\tau|}$, summing over~$\tau$, and averaging over $(y_{\le t}, x_{>t+1})$ gives $\Phi_{t+1} \le \Phi_t$.
+\end{proof}
+
+\section{Applications to Communication Complexity}\label{sec:comm}
+
+Applying the subcube decomposition of Lemma~\ref{lem:lp-split} directly to the indicator of a combinatorial rectangle $R = A \times B$ yields a pointwise conical-junta approximation at block length $b \ge C\log(en/d)$, refining the $b = \Theta(\log n)$ Junta Theorem of G\"o\"os, Lovett, Meka, Watson, and Zuckerman~\cite{GLMWZ16} with exact one-sided domination and no extractor or entropy arguments.
+
+\subsection{Rectangles Are Nonnegative Juntas and Nondeterministic Lifting}
+
+\begin{theorem}[Rectangles Are Nonnegative Juntas]\label{thm:rect-junta}
+There exists an absolute constant $C > 0$ such that the following holds. Let $1 \le d \le n$ and $b \ge C\log(en/d)$ be integers ($Q := \{0,1\}^b$), and for each $z \in \{-1,1\}^n$ let $g^{-1}(z) := \{(x,y) \in Q^n \times Q^n : g(x,y) = z\}$. For every combinatorial rectangle $R = A \times B \subseteq Q^n \times Q^n$ of uniform density $\mu(R) := |R|/2^{2bn}$, writing $p_R(z) := \Pr_{(x,y) \sim \operatorname{Unif}(g^{-1}(z))}[(x,y) \in R]$, there exists a conical $(d-1)$-junta $h_R \in \mathcal{J}_{d-1}$ such that for every $z \in \{-1,1\}^n$,
+\[
+  0 \;\le\; p_R(z) - h_R(z) \;\le\; \sqrt{\mu(R)}\,2^{-\Omega(bd)}.
+\]
+\end{theorem}
+\begin{proof}
+Take $C := 12$ and set $q := 2^b$ (so $b \ge 12\log e > 17 \ge 2$). Write $\mu(A) := |A|/q^n$ and $\mu(B) := |B|/q^n$, so $\mu(R) = \mu(A)\mu(B)$. Apply Lemma~\ref{lem:lp-split} to $\phi(x) := \mathbf{1}_{x \in A}$ to obtain nonnegative weights $\{c_\tau(y)\}_{y \in Q^n,\,\tau \in \{*,+1,-1\}^n}$, and define $w_\tau := \E_{y \in Q^n}[\mathbf{1}_{y \in B}\,c_\tau(y)] \ge 0$ and $h_R := \sum_{|\tau| < d} w_\tau J_\tau \in \mathcal{J}_{d-1}$.
+
+By column balance \textbf{(G2)}, every fiber $g^{-1}(z)$ has size $q^n(q/2)^n$, so Lemma~\ref{lem:lp-split}(1) gives
+\[
+  p_R(z) \;=\; \E_{y \in Q^n}\Bigl[\mathbf{1}_{y \in B}\,(2/q)^n\sum_{\substack{x \in Q^n \\ g(x,y) = z}} \mathbf{1}_{x \in A}\Bigr] \;=\; \sum_{\tau \in \{*,+1,-1\}^n} w_\tau J_\tau(z).
+\]
+In particular, $p_R(z) - h_R(z) = \sum_{|\tau| \ge d} w_\tau J_\tau(z) \ge 0$ for every $z \in \{-1,1\}^n$. By Cauchy--Schwarz over $y \in Q^n$ and Lemma~\ref{lem:lp-split}(2), each $w_\tau$ satisfies $w_\tau^2 \le \mu(B)\,\E_y[c_\tau(y)^2]$, and hence
+\[
+  \sum_{\tau \in \{*,+1,-1\}^n} \Bigl(\frac{q}{2}\Bigr)^{|\tau|} w_\tau^2 \;\le\; \mu(B)\,\E_{y \in Q^n}\!\Bigl[\sum_\tau \Bigl(\frac{q}{2}\Bigr)^{|\tau|} c_\tau(y)^2\Bigr] \;\le\; \mu(B)\mu(A) \;=\; \mu(R).
+\]
+Fix any $z \in \{-1,1\}^n$. For each $s \in \{d,\dots,n\}$, there are exactly $\binom{n}{s}$ partial assignments $\tau \in \{*,+1,-1\}^n$ of size $|\tau| = s$ consistent with~$z$ (where $J_\tau(z) = 2^s$, while $J_\tau(z) = 0$ for all other~$\tau$). Since $b \ge 12\log(en/d)$ implies $2^{b/2} \ge (en/d)^6 > 8e(n/d)$ (so $n(8/q) < d$), Cauchy--Schwarz and Lemma~\ref{lem:binom}(2) with $\kappa := 8/q$ yield
+\begin{align*}
+  p_R(z) - h_R(z)
+  &\;\le\; \Bigl(\sum_{|\tau| \ge d}\Bigl(\frac{q}{2}\Bigr)^{|\tau|} w_\tau^2\Bigr)^{1/2} \Bigl(\sum_{s=d}^{n}\binom{n}{s}\Bigl(\frac{8}{q}\Bigr)^s\Bigr)^{1/2} \\
+  &\;\le\; \sqrt{\mu(R)}\Bigl(\frac{8e\,(n/d)}{2^b}\Bigr)^{d/2}
+   \;\le\; \sqrt{\mu(R)}\,2^{-bd/4}. \qedhere
+\end{align*}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:intro-nondet}]
+Put $d := C^1(F) \in [n]$, take the constant $C = 12$ of Theorem~\ref{thm:rect-junta} (so any $b \ge C\log(en/d)$ ensures $2^{-bd/4}$ error in Theorem~\ref{thm:rect-junta}), and choose $z^* \in F^{-1}(1)$ witnessing $C(F, z^*) = d$.
+
+For the lower bound, let $R_1,\dots,R_r \subseteq Q^n \times Q^n$ ($q := 2^b$) be combinatorial rectangles disjoint from $(F \circ g^n)^{-1}(0)$ whose union covers $(F \circ g^n)^{-1}(1)$, with $r = \operatorname{cov}_1(F \circ g^n)$. For each $j \in [r]$, Theorem~\ref{thm:rect-junta} provides $h_{R_j} = \sum_{|\tau| < d} w_{j,\tau} J_\tau \in \mathcal{J}_{d-1}$ with $0 \le p_{R_j} - h_{R_j} \le 2^{-bd/4}$. Whenever $w_{j,\tau} > 0$, every $z \in \{-1,1\}^n$ consistent with~$\tau$ satisfies $p_{R_j}(z) \ge h_{R_j}(z) \ge w_{j,\tau}2^{|\tau|} > 0$, so $R_j \cap g^{-1}(z) \ne \emptyset$ and thus $F(z) \ne 0$. Hence $\tau$ is a $1$-certificate for~$F$ of size $|\tau| < d = C(F, z^*)$, which forces $J_\tau(z^*) = 0$. Therefore $h_{R_j}(z^*) = 0$ for all $j \in [r]$. On the other hand, $\bigcup_{j=1}^r R_j$ covers $g^{-1}(z^*) \subseteq (F \circ g^n)^{-1}(1)$, so $\sum_{j=1}^r p_{R_j}(z^*) \ge 1$ and
+\[
+  1 \;\le\; \sum_{j=1}^r \bigl(p_{R_j}(z^*) - h_{R_j}(z^*)\bigr) \;\le\; r\,2^{-bd/4},
+\]
+yielding $\mathsf{N}^1(F \circ g^n) \ge \log r \ge \tfrac{1}{4}bd = \Omega(bd)$.
+
+For the matching upper bound, every $(x,y) \in (F \circ g^n)^{-1}(1)$ admits a $1$-certificate $\tau$ for~$F$ of size $s := |\tau| \le d$ consistent with $g(x,y)$, and therefore belongs to the rectangle
+\[
+  R_{\tau, u} \;:=\; \bigl\{(x',y') \in Q^n \times Q^n : x'_i = u_i \text{ and } g(u_i, y'_i) = \tau_i \text{ for all } i \text{ with } \tau_i \ne *\bigr\}
+\]
+indexed by $\tau$ and $u := (x_i)_{i : \tau_i \ne *} \in Q^s$, which is disjoint from $(F \circ g^n)^{-1}(0)$ because every $(x',y') \in R_{\tau,u}$ has $g(x',y')$ consistent with~$\tau$. By Lemma~\ref{lem:binom}(1), the number of such pairs $(\tau, u)$ is at most $\sum_{s=1}^d \binom{n}{s}(2q)^s \le (2q)^d V_d \le (2e\,2^b n/d)^d$ (since $C^1(F) \ge 1$ rules out $s = 0$), so $\mathsf{N}^1(F \circ g^n) \le \lceil d(b + \log(2en/d))\rceil = O(bd)$.
+\end{proof}
+
+\subsection{Corruption and Other Nonnegative-Junta Models}\label{subsec:comm-corr}
+
+In~\cite{GLMWZ16}, G\"o\"os, Lovett, Meka, Watson, and Zuckerman established a systematic correspondence between one-sided zero-communication models in communication complexity and conical-junta complexity measures in query complexity via their Junta Theorem at $b = \Theta(\log n)$. Because Theorem~\ref{thm:rect-junta} provides a pointwise bounded conical-junta approximation ($0 \le h_R(z) \le p_R(z) \le 1$) with additive error $2^{-\Omega(bd)}$ as soon as $b \ge C\log(en/d)$, the same reductions extend to constant-size gadgets whenever the query complexity is linear in~$n$.
+
+Consider, for example, the \emph{one-sided corruption bound} ($\mathrm{Corr}$). Suppose for an integer $1 \le d \le n$ that distributions $\nu_0$ on $F^{-1}(0)$ and $\nu_1$ on $F^{-1}(1)$ witness query corruption $2d$ at error $4\varepsilon \in (0,1)$, meaning that every subcube $C_\tau := \{z \in \{-1,1\}^n : z_i = \tau_i \text{ for all } \tau_i \ne *\}$ of width $|\tau| < d$ with $\nu_0(C_\tau) \le 4\varepsilon\,\nu_1(C_\tau)$ has $\nu_1(C_\tau) \le 2^{-2d}$. Lift each $\nu_a$ ($a \in \{0,1\}$) to the distribution $\tilde{\nu}_a$ on $(F \circ g^n)^{-1}(a)$ that draws $z \sim \nu_a$ and $(x,y) \sim \operatorname{Unif}(g^{-1}(z))$, so $\tilde{\nu}_a(R) = \E_{\nu_a}[p_R]$ for every rectangle~$R$. Writing $h_R = \sum_{|\tau| < d} w_\tau J_\tau = \sum_{|\tau| < d} \alpha_\tau \mathbf{1}_{C_\tau}$ with $\alpha_\tau := 2^{|\tau|}w_\tau \ge 0$, we have $\sum_{|\tau| < d} \alpha_\tau \le 2^{d-1}\sum_{|\tau| < d} w_\tau = 2^{d-1}\E[h_R] \le 2^{d-1}$. Hence for any rectangle $R \subseteq Q^n \times Q^n$ with $\tilde{\nu}_0(R) \le \varepsilon\,\tilde{\nu}_1(R)$ and any integer $b \ge C\log(en/d)$, splitting the sum over $|\tau| < d$ according to whether $\nu_0(C_\tau) \le 4\varepsilon\,\nu_1(C_\tau)$ yields
+\[
+  \tilde{\nu}_1(R) - 2^{-\Omega(bd)}
+  \;\le\; \E_{\nu_1}[h_R]
+  \;\le\; 2^{d-1}\cdot 2^{-2d} + \frac{1}{4\varepsilon}\E_{\nu_0}[h_R]
+  \;\le\; 2^{-d-1} + \frac{1}{4}\tilde{\nu}_1(R),
+\]
+and therefore $\tilde{\nu}_1(R) \le O(2^{-d} + 2^{-\Omega(bd)})$. In particular, whenever query corruption is $\Omega(n)$, a constant gadget size $b = O(1)$ yields communication corruption $\mathrm{Corr}_\varepsilon^{\mathrm{cc}}(F \circ g^n) = \Omega(n)$ (and hence $\Omega(n)$ lower bounds for one-sided randomized communication and $\mathsf{SBP}^{\mathrm{cc}}$). More generally, for the conical-junta query complexity measures of~\cite{GLMWZ16}---characterizing $\mathsf{SBP}^{\mathrm{cc}}$, the one-sided smooth rectangle bound, and the relaxed partition bound, where no $2^{-d}$ subcube-union step is needed---substituting Theorem~\ref{thm:rect-junta} for the $b = \Theta(\log n)$ Junta Theorem of~\cite{GLMWZ16} lifts query complexity~$d$ to $\Omega(bd)$ (at fixed constant error) whenever $b \ge C\log(en/d)$.
+
+\bibliographystyle{amsalpha}
+\bibliography{refs}
+
+\end{document}
